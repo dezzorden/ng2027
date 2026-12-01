@@ -1,0 +1,218 @@
+import { useEffect, useState } from 'react';
+import { usePages } from '../hooks/useStore.js';
+import { pagesDb, tracksDb, uid } from '../lib/db.js';
+import { prepareSvg, svgToDataUrl } from '../lib/svg.js';
+import { toast } from '../components/Toasts.jsx';
+
+const MAX_SVG = 5 * 1024 * 1024;
+const MAX_AUDIO = 30 * 1024 * 1024;
+const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+
+export default function UploadPage() {
+  const pages = usePages();
+  const [drag, setDrag] = useState(false);
+  const [report, setReport] = useState([]);
+
+  const addFiles = async (fileList) => {
+    const results = [];
+    for (const file of fileList) {
+      const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+      if (!isSvg) {
+        results.push({ name: file.name, ok: false, msg: 'не SVG-файл' });
+        continue;
+      }
+      if (file.size > MAX_SVG) {
+        results.push({ name: file.name, ok: false, msg: 'файл больше 5 МБ' });
+        continue;
+      }
+      try {
+        const { markup, regions } = prepareSvg(await file.text());
+        await pagesDb.put({ id: uid(), title: baseName(file.name) || 'Картинка', svg: markup, createdAt: Date.now() });
+        results.push({
+          name: file.name,
+          ok: true,
+          msg: regions ? `областей для заливки: ${regions}` : 'загружено, но областей для заливки не найдено',
+          warn: !regions,
+        });
+      } catch (e) {
+        results.push({ name: file.name, ok: false, msg: e.message });
+      }
+    }
+    setReport(results);
+    const okCount = results.filter((r) => r.ok).length;
+    if (okCount) toast(`Добавлено картинок: ${okCount}`);
+  };
+
+  const uploaded = (pages || []).filter((p) => !p.builtin);
+
+  return (
+    <section className="page">
+      <div className="hero">
+        <h1>Загрузка картинок</h1>
+        <p>Добавляй свои SVG-раскраски — они появятся на главном экране и сохранятся в этом браузере.</p>
+      </div>
+
+      <label
+        className={`dropzone ${drag ? 'drag' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          addFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <input
+          type="file"
+          accept=".svg,image/svg+xml"
+          multiple
+          onChange={(e) => {
+            addFiles([...e.target.files]);
+            e.target.value = '';
+          }}
+        />
+        <span className="drop-icon">📂</span>
+        <strong>Перетащи SVG-файлы сюда</strong>
+        <span>или нажми, чтобы выбрать (можно несколько)</span>
+      </label>
+
+      {report.length > 0 && (
+        <ul className="report">
+          {report.map((r, i) => (
+            <li key={i} className={r.ok ? (r.warn ? 'warn' : 'ok') : 'err'}>
+              <b>{r.name}</b> — {r.msg}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <details className="tips">
+        <summary>Какие SVG подходят для раскраски?</summary>
+        <ul>
+          <li>Каждая область, которую нужно закрашивать, должна быть <b>отдельной замкнутой фигурой</b> (path, rect, circle, ellipse, polygon).</li>
+          <li>Лучше всего — белая заливка (<code>fill="#fff"</code>) и тёмный контур (<code>stroke</code>). Фигуры с <code>fill="none"</code> тоже работают.</li>
+          <li>Если картинка — это один сплошной контур (обведённая линия), закрашиваться она будет целиком.</li>
+          <li>Чтобы фигура не закрашивалась (например, тонкие линии-усы), добавьте ей <code>data-locked="true"</code> или класс <code>no-fill</code>.</li>
+        </ul>
+      </details>
+
+      <h2 className="section-title">Загруженные картинки {uploaded.length ? `(${uploaded.length})` : ''}</h2>
+      {!uploaded.length ? (
+        <p className="muted">Пока ничего не загружено. Встроенные картинки всегда доступны на главном экране.</p>
+      ) : (
+        <div className="cards small">
+          {uploaded.map((p) => (
+            <UploadedCard key={p.id} page={p} />
+          ))}
+        </div>
+      )}
+
+      <MusicUpload />
+    </section>
+  );
+}
+
+function UploadedCard({ page }) {
+  const [title, setTitle] = useState(page.title);
+  useEffect(() => setTitle(page.title), [page.title]);
+
+  const saveTitle = async () => {
+    const t = title.trim();
+    if (!t || t === page.title) return setTitle(page.title);
+    await pagesDb.put({ ...page, title: t });
+    toast('Название обновлено');
+  };
+
+  return (
+    <div className="card">
+      <div className="thumb">
+        <img src={svgToDataUrl(page.svg)} alt={page.title} loading="lazy" />
+      </div>
+      <div className="card-body column">
+        <input
+          className="title-input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={saveTitle}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          aria-label="Название картинки"
+        />
+        <div className="row">
+          <a className="btn small primary" href={`#/color/${encodeURIComponent(page.id)}`}>Раскрасить</a>
+          <button
+            className="btn small ghost danger"
+            onClick={async () => {
+              if (!window.confirm(`Удалить картинку «${page.title}»?`)) return;
+              await pagesDb.remove(page.id);
+              toast('Картинка удалена');
+            }}
+          >
+            Удалить
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MusicUpload() {
+  const [tracks, setTracks] = useState([]);
+
+  useEffect(() => {
+    const load = () => tracksDb.all().then(setTracks).catch(console.error);
+    load();
+    window.addEventListener(tracksDb.event, load);
+    return () => window.removeEventListener(tracksDb.event, load);
+  }, []);
+
+  const add = async (files) => {
+    let added = 0;
+    for (const file of files) {
+      if (!file.type.startsWith('audio/')) {
+        toast(`${file.name}: это не аудиофайл`);
+        continue;
+      }
+      if (file.size > MAX_AUDIO) {
+        toast(`${file.name}: файл больше 30 МБ`);
+        continue;
+      }
+      await tracksDb.put({ id: uid(), title: baseName(file.name), blob: file, createdAt: Date.now() });
+      added++;
+    }
+    if (added) toast(`Добавлено треков: ${added}`);
+  };
+
+  return (
+    <>
+      <h2 className="section-title">Музыка для плеера</h2>
+      <p className="muted">
+        По умолчанию играет встроенная мелодия «Jingle Bells». Загрузи свои mp3 — они появятся в плеере.
+      </p>
+      <label className="btn ghost file-btn">
+        🎵 Добавить аудиофайлы
+        <input
+          type="file"
+          accept="audio/*"
+          multiple
+          onChange={(e) => {
+            add([...e.target.files]);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      {tracks.length > 0 && (
+        <ul className="track-list">
+          {tracks.map((t) => (
+            <li key={t.id}>
+              <span>🎶 {t.title}</span>
+              <button className="btn small ghost danger" onClick={() => tracksDb.remove(t.id)}>Удалить</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
