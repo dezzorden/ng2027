@@ -1,0 +1,420 @@
+// Геометрия бумажной снежинки.
+// Бумага складывается в клин 180°/n (вершина — центр снежинки, одна сторона смотрит вверх),
+// где n — число лучей. Вырезы рисуются на клине, а снежинка получается отражением клина
+// и поворотом n раз — 2n слоёв, как у настоящей снежинки из сложенного листа.
+
+export const R = 100;
+
+/**
+ * Варианты сгиба: число лучей и как сложить квадратный лист.
+ * Линии сгиба — n диаметров под углами -90° + k·(180°/n); lines[k] — номер шага, на котором
+ * складывают по этой линии (1 — первый сгиб пополам по вертикали).
+ */
+export const FOLDS = [
+  {
+    rays: 4, label: '4 луча', lines: [1, 3, 2, 3],
+    steps: ['Сложи пополам по линии 1 — рисунком наружу.', 'Сложи ещё раз пополам по линии 2.', 'И ещё раз пополам по линии 3 — получится узкий треугольник.'],
+  },
+  {
+    rays: 5, label: '5 лучей', lines: [1, 2, 2, 2, 2],
+    steps: ['Сложи пополам по линии 1 — рисунком наружу.', 'Сложи веером (гармошкой) по линиям 2 — на 5 одинаковых частей.'],
+  },
+  {
+    rays: 6, label: '6 лучей', lines: [1, 3, 2, 3, 2, 3],
+    steps: ['Сложи пополам по линии 1 — рисунком наружу.', 'Сложи на три части по линиям 2: одну часть вперёд, другую назад.', 'Сложи пополам по линии 3 — получится узкий треугольник.'],
+  },
+  {
+    rays: 8, label: '8 лучей', lines: [1, 4, 3, 4, 2, 4, 3, 4],
+    steps: ['Сложи пополам по линии 1 — рисунком наружу.', 'Сложи пополам по линии 2.', 'Сложи пополам по линии 3.', 'И ещё раз пополам по линии 4 — получится узкий треугольник.'],
+  },
+];
+export const DEFAULT_RAYS = 6;
+
+export const wedgeAngle = (rays) => 180 / rays;
+const rad = (d) => (d * Math.PI) / 180;
+const r2 = (n) => Math.round(n * 100) / 100;
+
+/** Клин бумаги. eps — небольшой нахлёст в градусах, чтобы между копиями не было швов. */
+export function wedgePath(rays, eps = 0, r = R) {
+  const a0 = rad(-90 - eps);
+  const a1 = rad(-90 + wedgeAngle(rays) + eps);
+  return `M0 0L${r2(r * Math.cos(a0))} ${r2(r * Math.sin(a0))}A${r} ${r} 0 0 1 ${r2(r * Math.cos(a1))} ${r2(r * Math.sin(a1))}Z`;
+}
+
+export const cutPath = (pts) => `M${pts.map(([x, y]) => `${r2(x)} ${r2(y)}`).join('L')}Z`;
+
+/**
+ * Клин, расширенный на d единиц за обе линии сгиба (одинаково по всей длине, в том числе у центра).
+ * Нахлёст «в градусах» у центра сходит на нет — там и проступали волоски на сгибах.
+ */
+export function wedgeOverlapPath(rays, d, r = R) {
+  const u = [Math.cos(rad(-90 + wedgeAngle(rays))), Math.sin(rad(-90 + wedgeAngle(rays)))];
+  const n = [-u[1], u[0]]; // наружу за второй сгиб
+  const p0 = [-d, (d + d * n[0]) / n[1]]; // пересечение двух сдвинутых линий, чуть за центром
+  const along = Math.sqrt(r * r - d * d);
+  const a = [-d, -along];
+  const b = [u[0] * along + n[0] * d, u[1] * along + n[1] * d];
+  return `M${r2(p0[0])} ${r2(p0[1])}L${r2(a[0])} ${r2(a[1])}A${r} ${r} 0 0 1 ${r2(b[0])} ${r2(b[1])}Z`;
+}
+
+// Отражения относительно двух линий сгиба клина: оси «вверх» и второй стороны клина.
+export const MIRROR_A = 'scale(-1 1)';
+export const mirrorB = (rays) => {
+  const t = -90 + wedgeAngle(rays);
+  return `rotate(${t}) scale(1 -1) rotate(${-t})`;
+};
+
+/** Рамка редактора вокруг клина (в единицах снежинки). */
+export const editorView = (rays) => {
+  const a = rad(wedgeAngle(rays));
+  return { x: -14, y: -106, w: Math.round(R * Math.sin(a) + 28), h: 112 };
+};
+
+/**
+ * Область, где вырезы имеют силу: сам клин бумаги (с крошечным запасом против швов).
+ * Как с настоящими ножницами — всё, что нарисовано за линией сгиба, режет воздух.
+ */
+// Радиус с запасом: за краем листа бумаги нет, а сглаживание по общей дуге оставляло бы волосок.
+export const cutClipPath = (rays) => wedgeOverlapPath(rays, 1, R + 5);
+
+// Копии бумаги чуть заходят друг на друга, чтобы между ними не было щелей.
+export const paperPath = (rays) => wedgeOverlapPath(rays, 0.4);
+
+// Тонкая обводка вырезов в маске: вырез и его зеркальная копия встречаются на сгибе встык,
+// и без нахлёста сглаживание оставляет на стыке белый волосок.
+export const CUT_OVERLAP = 0.3;
+
+/**
+ * Маска с вырезами. Вырезы обрезаются по клину и добавляются вместе с отражениями через
+ * обе линии сгиба — так вырез, пересекающий сгиб, корректно продолжается в соседней копии клина.
+ */
+function maskMarkup(id, cuts, rays) {
+  const islands = findIslands(cuts, rays);
+  const paths = cuts.map((c) => `<path d="${cutPath(c.pts)}"/>`).join('') + islandPath(islands);
+  return (
+    `<clipPath id="${id}-x"><path d="${cutClipPath(rays)}"/></clipPath>` +
+    `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">` +
+    `<rect x="-130" y="-130" width="260" height="260" fill="#fff"/>` +
+    `<g id="${id}-c" fill="#000" stroke="#000" stroke-width="${CUT_OVERLAP}" stroke-linejoin="round" clip-path="url(#${id}-x)">${paths}</g>` +
+    `<use href="#${id}-c" transform="${MIRROR_A}"/><use href="#${id}-c" transform="${mirrorB(rays)}"/>` +
+    `</mask>`
+  );
+}
+
+// ---------- отвалившиеся кусочки ----------
+//
+// Кусок клина через сгиб соединяется только со своим же отражением, поэтому каждый связный
+// кусок бумаги на клине — это отдельный кусок всей снежинки. Оставляем самый большой,
+// остальные «падают», как при настоящем вырезании.
+
+const PX = 6; // пикселей на единицу снежинки при поиске кусков
+const MIN_PIECE_PX = PX * PX; // кусочки меньше 1×1 единицы не считаем в подсказке
+const islandCache = new Map();
+
+/** Отвалившиеся куски клина: d — их форма (полосками пикселей), count — сколько заметных кусков. */
+export function findIslands(cuts, rays) {
+  const none = { d: '', count: 0 };
+  if (!cuts.length || typeof document === 'undefined') return none;
+  const key = `${rays}|${cuts.map((c) => c.pts.map((p) => p.map(r2).join(',')).join(' ')).join('|')}`;
+  if (islandCache.has(key)) return islandCache.get(key);
+
+  const x0 = -1;
+  const y0 = -R - 1;
+  const w = Math.ceil((R * Math.sin(rad(wedgeAngle(rays))) + 2) * PX);
+  const h = Math.ceil((R + 2) * PX);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(PX, 0, 0, PX, -x0 * PX, -y0 * PX);
+  ctx.fillStyle = '#fff';
+  ctx.fill(new Path2D(wedgePath(rays)));
+  ctx.fillStyle = '#000';
+  cuts.forEach((c) => ctx.fill(new Path2D(cutPath(c.pts))));
+  const px = ctx.getImageData(0, 0, w, h).data;
+
+  // разметка связных областей бумаги (4-связность)
+  const label = new Int32Array(w * h);
+  for (let i = 0; i < w * h; i++) label[i] = px[i * 4] > 160 ? -1 : 0;
+  const sizes = [0];
+  const stack = new Int32Array(w * h);
+  let n = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (label[i] !== -1) continue;
+    n++;
+    let size = 0;
+    let sp = 0;
+    stack[sp++] = i;
+    label[i] = n;
+    while (sp) {
+      const p = stack[--sp];
+      size++;
+      const x = p % w;
+      if (x > 0 && label[p - 1] === -1) { label[p - 1] = n; stack[sp++] = p - 1; }
+      if (x < w - 1 && label[p + 1] === -1) { label[p + 1] = n; stack[sp++] = p + 1; }
+      if (p >= w && label[p - w] === -1) { label[p - w] = n; stack[sp++] = p - w; }
+      if (p < w * (h - 1) && label[p + w] === -1) { label[p + w] = n; stack[sp++] = p + w; }
+    }
+    sizes.push(size);
+  }
+
+  let result = none;
+  if (n > 1) {
+    let main = 1;
+    for (let k = 2; k <= n; k++) if (sizes[k] > sizes[main]) main = k;
+    // отпавшие куски + 2 пикселя вокруг (только не-бумага) — чтобы от полупрозрачных
+    // краёв не оставалось тонкого контура
+    let drop = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) drop[i] = label[i] > 0 && label[i] !== main ? 1 : 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const next = drop.slice();
+      for (let i = 0; i < w * h; i++) {
+        if (drop[i] || label[i] !== 0) continue;
+        const x = i % w;
+        if ((x > 0 && drop[i - 1]) || (x < w - 1 && drop[i + 1]) || (i >= w && drop[i - w]) || (i < w * (h - 1) && drop[i + w])) next[i] = 1;
+      }
+      drop = next;
+    }
+    let d = '';
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!drop[y * w + x]) continue;
+        const start = x;
+        while (x + 1 < w && drop[y * w + x + 1]) x++;
+        const len = (x - start + 1) / PX;
+        d += `M${r2(x0 + start / PX)} ${r2(y0 + y / PX)}h${r2(len)}v${r2(1 / PX)}h${r2(-len)}z`;
+      }
+    }
+    const count = sizes.filter((sz, k) => k > 0 && k !== main && sz >= MIN_PIECE_PX).length;
+    result = { d, count };
+  }
+  if (islandCache.size > 60) islandCache.clear();
+  islandCache.set(key, result);
+  return result;
+}
+
+/** Отвалившиеся куски для маски: с небольшой обводкой, чтобы не оставалось тонких контуров. */
+export const islandPath = (islands) =>
+  islands.d ? `<path d="${islands.d}" stroke="#000" stroke-width=".35"/>` : '';
+
+/** Готовая развёрнутая снежинка в виде SVG-строки. bg = null — прозрачный фон. */
+export function buildSnowflakeSvg({ cuts, paper, bg, rays = DEFAULT_RAYS }, id = 'sf') {
+  const copies = Array.from({ length: rays }, (_, i) => `<use href="#${id}-s" transform="rotate(${(360 * i) / rays})"/>`).join('');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -110 220 220"><defs>` +
+    maskMarkup(id, cuts, rays) +
+    `<filter id="${id}-f" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#000" flood-opacity=".35"/></filter>` +
+    `<path id="${id}-w" d="${paperPath(rays)}" fill="${paper}" mask="url(#${id}-m)"/>` +
+    `<g id="${id}-s"><use href="#${id}-w"/><use href="#${id}-w" transform="${MIRROR_A}"/></g>` +
+    `</defs>${bg ? `<rect x="-110" y="-110" width="220" height="220" fill="${bg}"/>` : ''}` +
+    `<g filter="url(#${id}-f)">${copies}</g></svg>`
+  );
+}
+
+// ---------- заготовленные фигуры (единичный размер, центр в 0,0) ----------
+
+const ngon = (n, start = -90) =>
+  Array.from({ length: n }, (_, i) => {
+    const a = rad(start + (360 * i) / n);
+    return [Math.cos(a), Math.sin(a)];
+  });
+
+const star = (n, inner) =>
+  Array.from({ length: n * 2 }, (_, i) => {
+    const a = rad(-90 + (180 * i) / n);
+    const r = i % 2 ? inner : 1;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+
+const heart = Array.from({ length: 48 }, (_, i) => {
+  const t = (2 * Math.PI * i) / 48;
+  const x = 16 * Math.sin(t) ** 3;
+  const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+  return [x / 17, y / 17 - 0.12];
+});
+
+const drop = Array.from({ length: 40 }, (_, i) => {
+  const t = (2 * Math.PI * i) / 40;
+  return [0.8 * Math.sin(t) * Math.sin(t / 2), -Math.cos(t)];
+});
+
+export const SHAPES = [
+  { id: 'circle', label: 'Круг', pts: ngon(32) },
+  { id: 'triangle', label: 'Треугольник', pts: ngon(3) },
+  { id: 'square', label: 'Квадрат', pts: ngon(4, -45) },
+  { id: 'diamond', label: 'Ромб', pts: [[0, -1], [0.55, 0], [0, 1], [-0.55, 0]] },
+  { id: 'star', label: 'Звезда', pts: star(5, 0.45) },
+  { id: 'star6', label: 'Звёздочка', pts: star(6, 0.5) },
+  { id: 'heart', label: 'Сердце', pts: heart },
+  { id: 'drop', label: 'Капля', pts: drop },
+  { id: 'stripe', label: 'Прорезь', pts: [[-1, -0.16], [1, -0.16], [1, 0.16], [-1, 0.16]] },
+];
+
+export function placeShape(shapeId, [cx, cy], size, rotation) {
+  const shape = SHAPES.find((s) => s.id === shapeId) || SHAPES[0];
+  const c = Math.cos(rad(rotation));
+  const s = Math.sin(rad(rotation));
+  return shape.pts.map(([x, y]) => [cx + size * (x * c - y * s), cy + size * (x * s + y * c)]);
+}
+
+let seq = 0;
+export const makeCut = (pts) => ({ id: `c${Date.now().toString(36)}${seq++}`, pts });
+
+// ---------- вспомогательное ----------
+
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+export const polyArea = (pts) =>
+  Math.abs(pts.reduce((s, [x, y], i) => {
+    const [nx, ny] = pts[(i + 1) % pts.length];
+    return s + x * ny - nx * y;
+  }, 0)) / 2;
+
+/** Упрощение линии от руки (Рамер — Дуглас — Пекер), чтобы у выреза было меньше точек. */
+export function simplify(pts, tol) {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  const len = dist(a, b) || 1e-9;
+  let maxD = 0;
+  let idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const d = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / len;
+    if (d > maxD) {
+      maxD = d;
+      idx = i;
+    }
+  }
+  if (maxD <= tol) return [a, b];
+  return [...simplify(pts.slice(0, idx + 1), tol).slice(0, -1), ...simplify(pts.slice(idx), tol)];
+}
+
+// ---------- случайная снежинка ----------
+// Три стиля по мотивам настоящих снежинок. Координаты — на клине: φ — угол от оси сгиба «вверх»
+// (0…180/n), r — расстояние от центра. Всё, что не держится за снежинку, потом отпадёт само.
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const polar = (r, phi) => {
+  const a = rad(-90 + phi);
+  return [r * Math.cos(a), r * Math.sin(a)];
+};
+const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
+// > 0 — точка за второй линией сгиба (вне клина)
+const beyondB = (rays) => {
+  const u = polar(1, wedgeAngle(rays));
+  return (p) => u[0] * p[1] - u[1] * p[0];
+};
+
+/** Ветвистая: по оси сгиба идёт луч с боковыми веточками, остальная бумага вырезана. */
+function dendrite(rays) {
+  const span = wedgeAngle(rays);
+  const side = beyondB(rays);
+  const hub = rnd(9, 17);
+  const wa = rnd(2.5, 5); // половина ширины луча — чтобы его можно было вырезать из бумаги
+  const armLen = rnd(84, 93);
+  const tip = rnd(3, Math.min(8, 99 - armLen));
+  const ang = rnd(52, 64); // угол веточек к лучу
+  const dir = [Math.sin(rad(ang)), -Math.cos(rad(ang))];
+  const n = 2 + Math.floor(Math.random() * 3);
+  const from = hub + 8;
+  const to = armLen - 9;
+
+  const pts = [[wa, -hub]];
+  for (let i = 0; i < n; i++) {
+    const d = from + ((to - from) * (i + rnd(0.25, 0.75))) / n;
+    const bw = rnd(3, 5);
+    const lower = [wa, -d + bw / 2];
+    const upper = [wa, -d - bw / 2];
+    const maxL = (-2 - side(lower)) / side(dir) - bw;
+    // веточки ближе к середине луча — длиннее, как у кристалла
+    const L = maxL * rnd(0.55, 1) * (1 - 0.35 * Math.abs((i + 0.5) / n - 0.4));
+    if (L < 3) continue;
+    pts.push(lower, add(lower, dir, L), add([wa, -d], dir, L + bw), add(upper, dir, L), upper);
+  }
+  pts.push([wa, -armLen], [0, -armLen - tip], [0, -150], polar(150, span + 12), polar(hub, span + 12));
+  const cuts = [makeCut(pts)];
+
+  if (wa > 3.8) {
+    // широкий луч — с дырочками-ромбиками по оси
+    for (let d = from + 4; d < to; d += rnd(14, 20)) {
+      cuts.push(makeCut(placeShape('diamond', [0, -d], wa * 0.55, 0)));
+    }
+  }
+  if (Math.random() < 0.6) cuts.push(makeCut(placeShape(pick(['star6', 'circle']), [0, 0], hub * rnd(0.3, 0.45), 0)));
+  return cuts;
+}
+
+/** Звёздная пластинка: звезда с зубчатым краем и узором дырочек внутри. */
+function plate(rays) {
+  const span = wedgeAngle(rays);
+  const tipR = rnd(93, 99);
+  const valley = rnd(55, 74);
+  const cuts = [starEdge(rays, tipR, valley, 1 + Math.floor(Math.random() * 3), 9)];
+
+  const ring = valley * rnd(0.45, 0.65);
+  const holeSize = Math.min(ring * Math.sin(rad(span / 2)) * 0.6, 8);
+  cuts.push(makeCut(placeShape(pick(['circle', 'diamond', 'drop', 'heart']), polar(ring, span / 2), holeSize, span / 2)));
+  cuts.push(makeCut(placeShape(pick(['diamond', 'triangle', 'circle']), [0, -rnd(ring + 8, tipR - 15)], rnd(2.5, 4.5), 0)));
+  if (Math.random() < 0.7) cuts.push(makeCut(placeShape(pick(['star6', 'circle', 'star']), [0, 0], rnd(4, 9), 0)));
+  if (Math.random() < 0.5) cuts.push(makeCut(placeShape('circle', polar(ring * 0.55, span), rnd(2, 3.5), 0)));
+  return cuts;
+}
+
+/** Пластинка со звёздным краем: от кончика луча на оси к впадине на втором сгибе. */
+function starEdge(rays, tipR, valley, teeth, depth) {
+  const span = wedgeAngle(rays);
+  const edge = [[0, -tipR]];
+  const steps = teeth * 2;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const base = tipR + (valley - tipR) * t;
+    edge.push(polar(base + (i % 2 ? -rnd(depth * 0.6, depth) : rnd(0, 2)), span * t));
+  }
+  edge.push(polar(valley, span), polar(valley, span + 12), polar(150, span + 12), [0, -150]);
+  return makeCut(edge);
+}
+
+/** Кружевная: классическая бумажная снежинка — звёздный край, крупные вырезы на сгибах, дырочки. */
+function lace(rays) {
+  const span = wedgeAngle(rays);
+  const tipR = rnd(94, 99);
+  const valley = rnd(72, 86);
+  const cuts = [starEdge(rays, tipR, valley, 1 + Math.floor(Math.random() * 2), rnd(5, 10))];
+  const symmetric = ['circle', 'diamond', 'triangle', 'heart', 'drop', 'star'];
+
+  // вырезы на оси сгиба — от центра к краю, с промежутками
+  let r = rnd(16, 24);
+  while (r < tipR - 18) {
+    const size = rnd(4.5, 8);
+    cuts.push(makeCut(placeShape(pick(symmetric), [0, -r - size], size, pick([0, 180]))));
+    r += size * 2 + rnd(6, 11);
+  }
+  // вырезы на второй линии сгиба
+  r = rnd(22, 34);
+  while (r < valley - 14) {
+    const size = rnd(4, 7.5);
+    cuts.push(makeCut(placeShape(pick(symmetric), polar(r + size, span), size, span + pick([0, 180]))));
+    r += size * 2 + rnd(8, 14);
+  }
+  // дырочки посередине клина
+  for (const hr of [rnd(30, 45), rnd(55, 68)]) {
+    const hs = Math.min(hr * Math.sin(rad(span / 2)) * 0.55, 8);
+    if (hs > 2.5) cuts.push(makeCut(placeShape(pick(symmetric), polar(hr, span / 2), hs, span / 2)));
+  }
+  if (Math.random() < 0.6) cuts.push(makeCut(placeShape(pick(['star6', 'circle']), [0, 0], rnd(4, 8), 0)));
+  return cuts;
+}
+
+const STYLES = [
+  { make: dendrite, weight: 0.45 },
+  { make: plate, weight: 0.25 },
+  { make: lace, weight: 0.3 },
+];
+
+/** Случайная снежинка одного из стилей — для кнопки «Случайная снежинка». */
+export function randomCuts(rays = DEFAULT_RAYS) {
+  let x = Math.random();
+  const style = STYLES.find((st) => (x -= st.weight) < 0) || STYLES[0];
+  return style.make(rays);
+}

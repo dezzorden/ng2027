@@ -27,10 +27,6 @@ export default function HomePage() {
               <span className="card-cta">Раскрасить →</span>
             </a>
           ))}
-          <a href="#/upload" className="card add-card">
-            <span className="add-plus">＋</span>
-            <span>Добавить свою SVG-картинку</span>
-          </a>
         </div>
       )}
     </section>

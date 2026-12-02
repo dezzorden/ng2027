@@ -3,17 +3,38 @@ import { useGallery } from '../hooks/useStore.js';
 import { galleryDb } from '../lib/db.js';
 import { downloadDataUrl, safeFileName, svgToDataUrl, svgToPng } from '../lib/svg.js';
 import { toast } from '../components/Toasts.jsx';
+import { printTemplate } from '../lib/snowflakePrint.js';
 import { createPortal } from 'react-dom';
 
 const fmtDate = (ts) =>
   new Date(ts).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-export default function GalleryPage() {
-  const items = useGallery();
-  const [openId, setOpenId] = useState(null);
-  const urls = useMemo(() => new Map((items || []).map((i) => [i.id, svgToDataUrl(i.svg)])), [items]);
+const TABS = [
+  { id: 'all', label: 'Все' },
+  { id: 'coloring', label: '🎨 Раскраски', kind: 'coloring' },
+  { id: 'snowflakes', label: '❄️ Снежинки', kind: 'snowflake' },
+];
 
-  if (!items) return <div className="page loading">Загружаем галерею…</div>;
+const EMPTY = {
+  all: { text: 'Раскрась картинку или вырежи снежинку и сохрани — работа появится в галерее.', href: '#/', cta: 'Выбрать картинку' },
+  coloring: { text: 'Раскрась картинку и сохрани её — она появится здесь.', href: '#/', cta: 'Выбрать картинку' },
+  snowflakes: { text: 'Вырежи снежинку и сохрани её — она появится здесь.', href: '#/snowflake', cta: 'Вырезать снежинку' },
+};
+
+const kindOf = (item) => item.kind || 'coloring';
+const isFlake = (item) => kindOf(item) === 'snowflake';
+const thumbStyle = (item) => (isFlake(item) ? { background: item.snowflake?.bg } : undefined);
+
+export default function GalleryPage({ tab: tabId = 'all' }) {
+  const all = useGallery();
+  const [openId, setOpenId] = useState(null);
+  const urls = useMemo(() => new Map((all || []).map((i) => [i.id, svgToDataUrl(i.svg)])), [all]);
+
+  if (!all) return <div className="page loading">Загружаем галерею…</div>;
+
+  const tab = TABS.find((t) => t.id === tabId) || TABS[0];
+  const items = tab.kind ? all.filter((i) => kindOf(i) === tab.kind) : all;
+  const empty = EMPTY[tab.id];
 
   const openIndex = items.findIndex((i) => i.id === openId);
 
@@ -24,18 +45,27 @@ export default function GalleryPage() {
         <p>{items.length ? `Сохранено работ: ${items.length}. Нажми на рисунок, чтобы открыть его на весь экран.` : ''}</p>
       </div>
 
+      <nav className="tabs">
+        {TABS.map((t) => (
+          <a key={t.id} href={`#/gallery${t.id === 'all' ? '' : `/${t.id}`}`} className={`tab ${t.id === tab.id ? 'active' : ''}`}>
+            {t.label}
+            <span className="tab-count">{t.kind ? all.filter((i) => kindOf(i) === t.kind).length : all.length}</span>
+          </a>
+        ))}
+      </nav>
+
       {!items.length ? (
         <div className="empty">
-          <div className="empty-icon">🖼️</div>
+          <div className="empty-icon">{tab.id === 'snowflakes' ? '❄️' : '🖼️'}</div>
           <h2>Здесь пока пусто</h2>
-          <p>Раскрась картинку и сохрани её — она появится в галерее.</p>
-          <a className="btn primary" href="#/">Выбрать картинку</a>
+          <p>{empty.text}</p>
+          <a className="btn primary" href={empty.href}>{empty.cta}</a>
         </div>
       ) : (
         <div className="cards gallery">
           {items.map((item) => (
             <button key={item.id} className="card gallery-card" onClick={() => setOpenId(item.id)}>
-              <div className="thumb">
+              <div className={`thumb ${isFlake(item) ? 'sf' : ''}`} style={thumbStyle(item)}>
                 <img src={urls.get(item.id)} alt={item.title} loading="lazy" />
               </div>
               <div className="card-body column">
@@ -117,6 +147,12 @@ function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete
           <span>{item.pageTitle} · {fmtDate(item.createdAt)}</span>
         </div>
         <div className="viewer-actions">
+          {isFlake(item) && (
+            <>
+              <a className="btn ghost" href={`#/snowflake/${encodeURIComponent(item.id)}`}>✏️ Изменить</a>
+              <button className="btn ghost" onClick={() => printTemplate({ ...item.snowflake, title: item.title })}>🖨 Шаблон</button>
+            </>
+          )}
           <button className="btn ghost" onClick={download}>⬇ PNG</button>
           <button className="btn ghost" onClick={toggleFullscreen}>{isFs ? '⤡ Выйти' : '⤢ Весь экран'}</button>
           <button className="btn ghost danger" onClick={onDelete}>🗑</button>
@@ -126,7 +162,7 @@ function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete
       <div className="viewer-stage" onClick={(e) => e.target === e.currentTarget && onClose()}>
         {hasPrev && <button className="nav-arrow left" onClick={onPrev} aria-label="Предыдущая">‹</button>}
         <figure className="viewer-figure">
-          <img src={url} alt={item.title} />
+          <img src={url} alt={item.title} className={isFlake(item) ? 'sf' : ''} />
           <figcaption>{item.title}</figcaption>
         </figure>
         {hasNext && <button className="nav-arrow right" onClick={onNext} aria-label="Следующая">›</button>}

@@ -16,6 +16,9 @@ export function useRoute() {
   return route;
 }
 
+// Страница загрузки не показывается в меню — открывается только по этой ссылке.
+export const UPLOAD_PATH = '/zagruzka-kartinok-ded-moroz';
+
 export function navigate(path) {
   window.location.hash = path;
 }
