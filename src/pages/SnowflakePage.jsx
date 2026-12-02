@@ -324,7 +324,7 @@ export default function SnowflakePage({ editId }) {
               ref={svgRef}
               className={`sf-editor tool-${tool}`}
               viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-              style={{ background: bg, aspectRatio: `${view.w} / ${view.h}`, ...lineColors(paper) }}
+              style={{ background: bg, aspectRatio: `${view.w} / ${view.h}`, '--sf-ratio': view.w / view.h, ...lineColors(paper) }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -417,7 +417,7 @@ function SaveDialog({ svg, data, defaultTitle, onClose }) {
       toast('Снежинка сохранена в галерею ❄️');
     } catch (err) {
       console.error(err);
-      toast('Не удалось сохранить 😢');
+      toast(`Не удалось сохранить 😢 ${err.message}`);
     } finally {
       setBusy(false);
     }

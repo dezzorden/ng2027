@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGallery } from '../hooks/useStore.js';
-import { galleryDb } from '../lib/db.js';
+import { useGallery, useIsAdmin } from '../hooks/useStore.js';
+import { galleryDb, isMine } from '../lib/db.js';
 import { downloadDataUrl, safeFileName, svgToDataUrl, svgToPng } from '../lib/svg.js';
 import { toast } from '../components/Toasts.jsx';
 import { printTemplate } from '../lib/snowflakePrint.js';
@@ -42,7 +42,11 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
     <section className="page">
       <div className="hero">
         <h1>Галерея работ</h1>
-        <p>{items.length ? `Сохранено работ: ${items.length}. Нажми на рисунок, чтобы открыть его на весь экран.` : ''}</p>
+        <p>
+          {items.length
+            ? `Здесь работы всех, кто заходил на сайт: ${items.length}. Нажми на рисунок, чтобы открыть его на весь экран.`
+            : ''}
+        </p>
       </div>
 
       <nav className="tabs">
@@ -89,7 +93,12 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
           onDelete={async () => {
             if (!window.confirm(`Удалить «${items[openIndex].title}»?`)) return;
             const neighbour = items[openIndex + 1] || items[openIndex - 1];
-            await galleryDb.remove(items[openIndex].id);
+            try {
+              await galleryDb.remove(items[openIndex].id);
+            } catch (e) {
+              toast(e.message);
+              return;
+            }
             setOpenId(neighbour ? neighbour.id : null);
             toast('Работа удалена');
           }}
@@ -101,6 +110,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
 
 function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete }) {
   const ref = useRef(null);
+  const isAdmin = useIsAdmin();
   const [isFs, setIsFs] = useState(false);
   const handlers = useRef({});
   handlers.current = { hasPrev, hasNext, onPrev, onNext, onClose };
@@ -155,7 +165,9 @@ function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete
           )}
           <button className="btn ghost" onClick={download}>⬇ PNG</button>
           <button className="btn ghost" onClick={toggleFullscreen}>{isFs ? '⤡ Выйти' : '⤢ Весь экран'}</button>
-          <button className="btn ghost danger" onClick={onDelete}>🗑</button>
+          {(isAdmin || isMine(item.id)) && (
+            <button className="btn ghost danger" onClick={onDelete} title={isMine(item.id) ? 'Удалить мою работу' : 'Удалить (администратор)'}>🗑</button>
+          )}
           <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
       </div>

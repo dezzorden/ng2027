@@ -310,9 +310,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   display: block; width: 100%; border-radius: var(--radius);
   box-shadow: var(--shadow), 0 0 0 6px rgba(244, 201, 93, .25);
 }
-.sf-editor { max-height: calc(100vh - 200px); touch-action: none; user-select: none; cursor: crosshair; }
+.sf-panel > .sf-editor, .sf-panel > .sf-preview { margin: 0 auto; }
+/* оба окна целиком помещаются по высоте экрана и не растягиваются с пустыми полями */
+.sf-editor { width: min(100%, calc((100vh - 230px) * var(--sf-ratio, 1))); touch-action: none; user-select: none; cursor: crosshair; }
 .sf-editor.tool-edit { cursor: default; }
-.sf-preview { aspect-ratio: 1; }
+.sf-preview { aspect-ratio: 1; width: min(100%, calc(100vh - 230px)); }
 .sf-outline { fill: none; stroke: rgba(120, 140, 180, .7); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sf-editor { --sf-draw: #e63946; --sf-outline: #f4c95d; }
 /* тёмная кайма — линии видны на бумаге любого цвета */
@@ -334,8 +336,8 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .nav { max-width: 100%; overflow-x: auto; gap: 2px; }
   .nav-link { padding: 7px 9px; font-size: 13px; white-space: nowrap; }
   .sf-stage { grid-template-columns: 1fr; }
-  .sf-editor { max-height: 55vh; width: auto; margin: 0 auto; }
-  .sf-preview { width: 70%; margin: 0 auto; }
+  .sf-editor { width: min(100%, calc(55vh * var(--sf-ratio, 1))); }
+  .sf-preview { width: min(70%, calc(100vh - 230px)); }
 }
 
 /* ---------- мой снегопад ---------- */
@@ -351,3 +353,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .snow-toggle:hover { color: var(--text); }
 .snow-toggle.active { background: rgba(162, 210, 255, .25); border-color: #a2d2ff; color: #fff; box-shadow: 0 0 16px rgba(162, 210, 255, .45); }
 @media (max-width: 1100px) { .snow-toggle span { display: none; } }
+
+/* ---------- вход администратора ---------- */
+.admin-login { max-width: 380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.admin-bar { margin-top: 12px !important; font-size: 15px !important; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }

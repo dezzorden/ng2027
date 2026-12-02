@@ -24,26 +24,19 @@ export default function MusicPlayer() {
 
   if (!synthRef.current) synthRef.current = new JingleSynth();
 
-  // загруженные пользователем треки (Blob в IndexedDB)
+  // треки, загруженные на сервер через страницу загрузки
   useEffect(() => {
-    let urls = [];
     const load = async () => {
       try {
         const list = await tracksDb.all();
-        urls.forEach(URL.revokeObjectURL);
-        const mapped = list.map((t) => ({ id: t.id, title: t.title, type: 'file', url: URL.createObjectURL(t.blob) }));
-        urls = mapped.map((t) => t.url);
-        setUserTracks(mapped);
+        setUserTracks(list.map((t) => ({ id: t.id, title: t.title, type: 'file', url: t.url })));
       } catch (e) {
         console.error(e);
       }
     };
     load();
     window.addEventListener(tracksDb.event, load);
-    return () => {
-      window.removeEventListener(tracksDb.event, load);
-      urls.forEach(URL.revokeObjectURL);
-    };
+    return () => window.removeEventListener(tracksDb.event, load);
   }, []);
 
   const tracks = [SYNTH_TRACK, ...CONFIG_TRACKS, ...userTracks];

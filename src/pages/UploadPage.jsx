@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { usePages } from '../hooks/useStore.js';
-import { pagesDb, tracksDb, uid } from '../lib/db.js';
+import { useGallery, useIsAdmin, usePages } from '../hooks/useStore.js';
+import { adminLogin, adminLogout, galleryDb, pagesDb, tracksDb, uid } from '../lib/db.js';
 import { prepareSvg, svgToDataUrl } from '../lib/svg.js';
 import { toast } from '../components/Toasts.jsx';
 
@@ -9,6 +9,44 @@ const MAX_AUDIO = 30 * 1024 * 1024;
 const baseName = (name) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
 
 export default function UploadPage() {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) return <AdminLogin />;
+  return <UploadPanel />;
+}
+
+function AdminLogin() {
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await adminLogin(key.trim());
+      toast('Вы вошли как администратор');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="page">
+      <div className="hero">
+        <h1>Загрузка картинок</h1>
+        <p>Эта страница для администратора. Введите ключ администратора.</p>
+      </div>
+      <form className="admin-login" onSubmit={submit}>
+        <label className="field">
+          <span>Ключ администратора</span>
+          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoFocus autoComplete="off" />
+        </label>
+        <button className="btn primary" disabled={!key.trim() || busy}>{busy ? 'Проверяем…' : 'Войти'}</button>
+      </form>
+    </section>
+  );
+}
+
+function UploadPanel() {
   const pages = usePages();
   const [drag, setDrag] = useState(false);
   const [report, setReport] = useState([]);
@@ -27,7 +65,7 @@ export default function UploadPage() {
       }
       try {
         const { markup, regions } = prepareSvg(await file.text());
-        await pagesDb.put({ id: uid(), title: baseName(file.name) || 'Картинка', svg: markup, createdAt: Date.now() });
+        await pagesDb.put({ id: uid(), title: baseName(file.name) || 'Картинка', svg: markup });
         results.push({
           name: file.name,
           ok: true,
@@ -49,7 +87,11 @@ export default function UploadPage() {
     <section className="page">
       <div className="hero">
         <h1>Загрузка картинок</h1>
-        <p>Добавляй свои SVG-раскраски — они появятся на главном экране и сохранятся в этом браузере.</p>
+        <p>Добавляй SVG-раскраски — они появятся на главном экране у всех посетителей.</p>
+        <p className="admin-bar">
+          🔑 Вы вошли как администратор — можно удалять любые работы в галерее.{' '}
+          <button className="btn small ghost" onClick={adminLogout}>Выйти</button>
+        </p>
       </div>
 
       <label
@@ -111,7 +153,36 @@ export default function UploadPage() {
       )}
 
       <MusicUpload />
+      <GalleryAdmin />
     </section>
+  );
+}
+
+function GalleryAdmin() {
+  const items = useGallery() || [];
+  const flakes = items.filter((i) => i.kind === 'snowflake').length;
+
+  const clearAll = async () => {
+    if (!window.confirm(`Удалить ВСЕ работы из галереи (${items.length})? Вернуть их будет нельзя.`)) return;
+    try {
+      const { removed } = await galleryDb.clear();
+      toast(`Галерея очищена: удалено работ — ${removed}`);
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+
+  return (
+    <>
+      <h2 className="section-title">Галерея работ {items.length ? `(${items.length})` : ''}</h2>
+      <p className="muted">
+        Раскрасок: {items.length - flakes}, снежинок: {flakes}. Удалить отдельную работу — открой её в{' '}
+        <a href="#/gallery">галерее</a> и нажми 🗑.
+      </p>
+      <button className="btn ghost danger" onClick={clearAll} disabled={!items.length}>
+        🗑 Очистить всю галерею
+      </button>
+    </>
   );
 }
 
@@ -122,8 +193,13 @@ function UploadedCard({ page }) {
   const saveTitle = async () => {
     const t = title.trim();
     if (!t || t === page.title) return setTitle(page.title);
-    await pagesDb.put({ ...page, title: t });
-    toast('Название обновлено');
+    try {
+      await pagesDb.put({ ...page, title: t });
+      toast('Название обновлено');
+    } catch (e) {
+      toast(e.message);
+      setTitle(page.title);
+    }
   };
 
   return (
@@ -146,8 +222,12 @@ function UploadedCard({ page }) {
             className="btn small ghost danger"
             onClick={async () => {
               if (!window.confirm(`Удалить картинку «${page.title}»?`)) return;
-              await pagesDb.remove(page.id);
-              toast('Картинка удалена');
+              try {
+                await pagesDb.remove(page.id);
+                toast('Картинка удалена');
+              } catch (e) {
+                toast(e.message);
+              }
             }}
           >
             Удалить
@@ -179,8 +259,12 @@ function MusicUpload() {
         toast(`${file.name}: файл больше 30 МБ`);
         continue;
       }
-      await tracksDb.put({ id: uid(), title: baseName(file.name), blob: file, createdAt: Date.now() });
-      added++;
+      try {
+        await tracksDb.put({ title: baseName(file.name), blob: file });
+        added++;
+      } catch (e) {
+        toast(`${file.name}: ${e.message}`);
+      }
     }
     if (added) toast(`Добавлено треков: ${added}`);
   };
@@ -189,7 +273,7 @@ function MusicUpload() {
     <>
       <h2 className="section-title">Музыка для плеера</h2>
       <p className="muted">
-        По умолчанию играет встроенная мелодия «Jingle Bells». Загрузи свои mp3 — они появятся в плеере.
+        По умолчанию играет встроенная мелодия «Jingle Bells». Загрузи свои mp3 — они появятся в плеере у всех.
       </p>
       <label className="btn ghost file-btn">
         🎵 Добавить аудиофайлы
@@ -208,7 +292,7 @@ function MusicUpload() {
           {tracks.map((t) => (
             <li key={t.id}>
               <span>🎶 {t.title}</span>
-              <button className="btn small ghost danger" onClick={() => tracksDb.remove(t.id)}>Удалить</button>
+              <button className="btn small ghost danger" onClick={() => tracksDb.remove(t.id).catch((e) => toast(e.message))}>Удалить</button>
             </li>
           ))}
         </ul>

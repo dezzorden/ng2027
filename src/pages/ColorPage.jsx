@@ -215,7 +215,7 @@ function SaveDialog({ page, getResult, onClose }) {
       toast('Работа сохранена в галерею ✨');
     } catch (err) {
       console.error(err);
-      toast('Не удалось сохранить 😢');
+      toast(`Не удалось сохранить 😢 ${err.message}`);
     } finally {
       setBusy(false);
     }

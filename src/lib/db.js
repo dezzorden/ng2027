@@ -1,68 +1,149 @@
-// Небольшая обёртка над IndexedDB (без зависимостей).
+// Общие данные сайта хранятся на сервере (server/server.js) — их видят все посетители.
 // Хранилища:
-//   pages   — загруженные SVG-картинки для раскрашивания
-//   gallery — сохранённые раскрашенные работы
-//   tracks  — загруженные музыкальные файлы
+//   pages   — загруженные SVG-картинки для раскрашивания (менять может только админ)
+//   gallery — работы посетителей: раскраски и снежинки (добавлять может любой,
+//             удалять — автор из своего браузера или админ)
+//   tracks  — загруженная музыка (только админ)
 
-const DB_NAME = 'ny-coloring';
-const DB_VERSION = 1;
-const STORES = ['pages', 'gallery', 'tracks'];
+const API = 'api';
+const ADMIN_STORAGE = 'admin-key';
 
-let dbPromise = null;
+// ---------- ключ администратора (хранится только в этом браузере) ----------
 
-function openDb() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        STORES.forEach((name) => {
-          if (!db.objectStoreNames.contains(name)) {
-            db.createObjectStore(name, { keyPath: 'id' });
-          }
-        });
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+export function getAdminKey() {
+  try {
+    return localStorage.getItem(ADMIN_STORAGE) || '';
+  } catch {
+    return '';
   }
-  return dbPromise;
 }
 
-async function run(store, mode, action) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
-    const req = action(tx.objectStore(store));
-    tx.oncomplete = () => resolve(req ? req.result : undefined);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
+function setAdminKey(key) {
+  try {
+    if (key) localStorage.setItem(ADMIN_STORAGE, key);
+    else localStorage.removeItem(ADMIN_STORAGE);
+  } catch {
+    /* без сохранения */
+  }
+  window.dispatchEvent(new Event('admin-changed'));
 }
 
-function makeStore(name) {
-  const notify = () => window.dispatchEvent(new Event(`${name}-changed`));
+/** Проверяет ключ на сервере и запоминает его. */
+export async function adminLogin(key) {
+  const res = await fetch(`${API}/admin/check`, { headers: { 'X-Admin-Key': key } });
+  if (!res.ok) throw new Error('Неверный ключ');
+  setAdminKey(key);
+}
+
+export const adminLogout = () => setAdminKey('');
+
+// ---------- свои работы: токены автора (хранятся только в этом браузере) ----------
+
+const OWNER_STORAGE = 'my-gallery-tokens';
+
+function ownerTokens() {
+  try {
+    return JSON.parse(localStorage.getItem(OWNER_STORAGE)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function setOwnerToken(id, token) {
+  const all = ownerTokens();
+  if (token) all[id] = token;
+  else delete all[id];
+  try {
+    localStorage.setItem(OWNER_STORAGE, JSON.stringify(all));
+  } catch {
+    /* без сохранения — удалить работу сможет только админ */
+  }
+}
+
+/** Эта работа сохранена из этого браузера — её можно удалить без ключа администратора. */
+export const isMine = (id) => Boolean(ownerTokens()[id]);
+
+// ---------- запросы ----------
+
+async function request(path, { method = 'GET', body, headers = {}, admin = false } = {}) {
+  const init = { method, headers: { ...headers } };
+  if (admin) init.headers['X-Admin-Key'] = getAdminKey();
+  if (body instanceof Blob) {
+    init.body = body;
+  } else if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers['Content-Type'] = 'application/json';
+  }
+  let res;
+  try {
+    res = await fetch(`${API}/${path}`, init);
+  } catch {
+    throw new Error('Нет связи с сервером');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Ошибка сервера (${res.status})`);
+  return data;
+}
+
+function makeStore(name, { create, removeHeaders = () => ({}) }) {
+  const event = `${name}-changed`;
+  const notify = () => window.dispatchEvent(new Event(event));
   return {
-    all: async () => {
-      const list = await run(name, 'readonly', (s) => s.getAll());
-      return list.sort((a, b) => b.createdAt - a.createdAt);
-    },
-    get: (id) => run(name, 'readonly', (s) => s.get(id)),
+    all: () => request(name),
+    get: (id) => request(`${name}/${encodeURIComponent(id)}`).catch(() => undefined),
     put: async (item) => {
-      await run(name, 'readwrite', (s) => s.put(item));
+      const saved = await create(item);
       notify();
+      return saved;
     },
     remove: async (id) => {
-      await run(name, 'readwrite', (s) => s.delete(id));
+      await request(`${name}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: removeHeaders(id), admin: true });
+      if (name === 'gallery') setOwnerToken(id, null);
       notify();
     },
-    event: `${name}-changed`,
+    event,
   };
 }
 
-export const pagesDb = makeStore('pages');
-export const galleryDb = makeStore('gallery');
-export const tracksDb = makeStore('tracks');
+/** Новая работа в общую галерею. id и дату назначает сервер, токен автора запоминаем у себя. */
+const galleryStore = makeStore('gallery', {
+  create: async ({ id, createdAt, ...item }) => {
+    const { ownerToken, ...saved } = await request('gallery', { method: 'POST', body: item });
+    if (ownerToken) setOwnerToken(saved.id, ownerToken);
+    return saved;
+  },
+  removeHeaders: (id) => {
+    const token = ownerTokens()[id];
+    return token ? { 'X-Owner-Token': token } : {};
+  },
+});
+
+export const galleryDb = {
+  ...galleryStore,
+  /** Удалить все работы (только админ). */
+  clear: async () => {
+    const res = await request('gallery', { method: 'DELETE', admin: true });
+    window.dispatchEvent(new Event(galleryStore.event));
+    return res;
+  },
+};
+
+/** Загруженная картинка: создание и переименование (только админ). */
+export const pagesDb = makeStore('pages', {
+  create: (item) =>
+    request(`pages/${encodeURIComponent(item.id)}`, { method: 'PUT', body: { title: item.title, svg: item.svg }, admin: true }),
+});
+
+/** Трек: файл уходит на сервер как есть, в списке у трека будет url для плеера (только админ). */
+export const tracksDb = makeStore('tracks', {
+  create: ({ title, blob }) =>
+    request('tracks', {
+      method: 'POST',
+      body: blob,
+      headers: { 'Content-Type': blob.type || 'audio/mpeg', 'X-Title': encodeURIComponent(title) },
+      admin: true,
+    }),
+});
 
 export const uid = () =>
   (crypto.randomUUID && crypto.randomUUID()) ||
