@@ -458,7 +458,8 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 }
 
 /* ---------- мой снегопад: падающие снежинки из галереи ---------- */
-.flake-img { position: absolute; top: -80px; animation: fall-spin linear infinite; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
+/* тень уже нарисована в самой картинке снежинки; will-change — чтобы падение собирала видеокарта */
+.flake-img { position: absolute; top: -80px; animation: fall-spin linear infinite; will-change: transform; }
 @keyframes fall-spin {
   to { transform: translate(var(--drift), calc(100vh + 120px)) rotate(var(--spin)); }
 }
@@ -688,12 +689,23 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   animation: appear .4s ease;
 }
 .sfall-star-glow {
-  position: absolute; left: 50%; top: 21.43%; width: 16%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: 10.57%; width: 18%; aspect-ratio: 1; transform: translate(-50%, -50%);
   border-radius: 50%; background: radial-gradient(circle, rgba(255, 228, 120, .55), rgba(255, 228, 120, 0) 65%);
   animation: sfall-glow 2.4s ease-in-out infinite; will-change: transform, opacity; pointer-events: none;
 }
 @keyframes sfall-glow { 50% { transform: translate(-50%, -50%) scale(1.25); opacity: .6; } }
 .sfall-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* хоровод: сцена 1200×700, 1cqw = 12 единиц; слоник — блок 80×110 единиц, ноги в точке (40, 100) */
+.sfall .fair-stage { container-type: inline-size; }
+.sf-dancer { position: absolute; left: 0; top: 0; width: calc(80cqw / 12); height: calc(110cqw / 12); transform-origin: 50% 90.909%; will-change: transform; }
+.sf-dancer > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sf-part { will-change: transform; }
+.sf-head { transform-origin: 50% 32.727%; }
+/* мигание целыми слоями: меняется только прозрачность слоя, без перерисовки огоньков */
+[data-blink="0"] .sf-lamps0, [data-blink="1"] .sf-lamps1, [data-blink="2"] .sf-lamps2 { opacity: .25; }
+[data-blink="1"] .sf-twinkle { opacity: .3; }
+/* руки и ладошки вращаются и тянутся вокруг ног слоника — точки (0, 0) */
+.sf-arm { transform-origin: 50% 90.909%; }
 .sfall-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
 .sfall-head h2 { margin: 0 0 8px; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
 .sfall-source { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14, 30, 62, .85); border: 1px solid var(--border); }

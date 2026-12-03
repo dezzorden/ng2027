@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useGallery } from '../hooks/useStore.js';
 import { isMine } from '../lib/db.js';
 import { buildSnowflakeSvg, randomCuts } from '../lib/snowflake.js';
@@ -21,100 +21,287 @@ const RANDOM_FLAKES = 6;
 // ---------- ёлка ----------
 
 const TX = 600; // ось ёлки
+const STAR_Y = 74;
+
+// Ярусы снизу вверх: [верх, низ, полуширина]. Каждый — треугольник с волнистым низом.
 const TIERS = [
-  [372, 582, 262],
-  [300, 482, 208],
-  [230, 392, 152],
-  [168, 302, 98],
+  [418, 590, 240],
+  [352, 524, 222],
+  [288, 456, 196],
+  [228, 384, 166],
+  [172, 310, 132],
+  [124, 236, 98],
+  [86, 168, 62],
 ];
-/** Ярус: треугольник с волнистым низом. */
+const LOBE = 26; // ширина «лапы» на краю яруса
+const lobes = (w) => Math.max(4, Math.round((2 * w) / LOBE));
+/** Ярус: треугольник с волнистым низом из округлых лап. */
 function tierPath(top, bottom, w) {
   let d = `M${TX} ${top}L${TX + w} ${bottom}`;
-  const n = 6;
+  const n = lobes(w);
   for (let k = 0; k < n; k++) {
     const x0 = TX + w - (2 * w * k) / n;
     const x1 = TX + w - (2 * w * (k + 1)) / n;
-    d += `Q${(x0 + x1) / 2} ${bottom + 16} ${x1} ${bottom}`;
+    d += `Q${(x0 + x1) / 2} ${bottom + 15} ${x1} ${bottom}`;
   }
   return `${d}Z`;
 }
-const LAMP_COLORS = ['#ffd54a', '#ff5d73', '#6fd3ff', '#9bff8a', '#ff9f43'];
-/** Гирлянда яруса: провод и лампочки вдоль провисающей кривой. */
-function garland([top, bottom, w], t) {
-  const h = bottom - top;
-  const y0 = top + h * 0.78;
-  const y1 = top + h * 0.5;
-  const p0 = [TX - w * 0.78, y0];
-  const p2 = [TX + w * 0.5, y1];
-  const c = [TX - w * 0.1, Math.max(y0, y1) + 34];
-  const at = (u) => [
+/** Полуширина силуэта ёлки на высоте y. */
+const hwAt = (y) => Math.max(0, ...TIERS.map(([t, b, w]) => (y >= t && y <= b ? (w * (y - t)) / (b - t) : 0)));
+
+const quad = (p0, c, p2) => ({
+  at: (u) => [
     (1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p2[0],
     (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p2[1],
-  ];
-  const n = 7 + t;
+  ],
+  angle: (u) =>
+    (Math.atan2(2 * (1 - u) * (c[1] - p0[1]) + 2 * u * (p2[1] - c[1]), 2 * (1 - u) * (c[0] - p0[0]) + 2 * u * (p2[0] - c[0])) * 180) / Math.PI,
+  d: `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`,
+});
+
+// гирлянды-огоньки: провисающие нитки над краем каждого яруса
+const BULB_COLORS = ['#ff4d5e', '#ffd23f', '#4dc3ff', '#7dff6a', '#ff7ad9', '#ffa23f'];
+const LIGHTS = TIERS.slice(0, -1).map(([top, bottom, w], t) => {
+  const y = top + (bottom - top) * 0.86;
+  const span = ((w * (y - top)) / (bottom - top)) * 0.94;
+  const tilt = t % 2 ? 6 : -6;
+  const q = quad([TX - span, y + tilt], [TX, y + 16], [TX + span, y - tilt]);
+  const n = Math.max(5, Math.round((2 * span) / 24));
+  return { d: q.d, bulbs: Array.from({ length: n }, (_, k) => q.at((k + 0.5) / n)) };
+});
+
+// игрушки: шары разных цветов с бликом
+const ORNAMENT_COLORS = [
+  ['#ff6b6b', '#b3121f'],
+  ['#ffe08a', '#c98a00'],
+  ['#7cc7ff', '#1f5fae'],
+  ['#d6a8ff', '#6c2bb5'],
+  ['#ff9fd2', '#c2185b'],
+  ['#9af0c8', '#1b8a5a'],
+];
+const ORNAMENTS = TIERS.flatMap(([top, bottom, w], t) => {
+  const y = top + (bottom - top) * 0.6;
+  const hw = (w * (y - top)) / (bottom - top);
+  const us = t > 4 ? [-0.35, 0.4] : [-0.62, -0.08, 0.5];
+  return us.map((u, k) => [TX + (u + (t % 2 ? 0.1 : 0)) * hw, y + (k % 2) * 8, (t * 2 + k) % ORNAMENT_COLORS.length, t < 3 ? 11 : 9]);
+});
+// карамельные трости и бантики — по паре на ярусах
+const CANES = [[470, 506, -14], [742, 440, 16], [548, 300, -10]];
+const BOWS = [[688, 545], [512, 410], [662, 262], [600, 200]];
+// искорки, которые мерцают вместе с огоньками
+const SPARKLES = [[560, 150], [652, 214], [500, 330], [700, 360], [585, 470], [440, 520], [760, 515], [630, 560]];
+
+// ---------- флажки с надписью ----------
+// Наклоны рядов — как на наброске: «web» чуть вверх вправо, «Tech» провисает к правому краю,
+// «DepARTMeNT» круто вверх вправо. Концы верёвок лежат на ёлке (85% ширины силуэта на своей высоте),
+// поэтому флажки не висят в воздухе. Флажки только с буквами, ровно по середине ряда.
+const ROWS = [
+  { text: 'web', y: 222, slope: -0.14, sag: 6, flag: [38, 50], font: 28, gap: 1.18 },
+  { text: 'Tech', y: 300, slope: 0.08, sag: 22, flag: [38, 50], font: 28, gap: 1.18 },
+  { text: 'DepARTMeNT', y: 410, slope: -0.25, sag: 12, flag: [30, 44], font: 21, gap: 1.08 },
+];
+const BUNTING = ROWS.map((row) => {
+  let span = 2 * 0.85 * hwAt(row.y);
+  let yL;
+  let yR;
+  for (let i = 0; i < 3; i++) {
+    yL = row.y - (row.slope * span) / 2;
+    yR = row.y + (row.slope * span) / 2;
+    span = 0.85 * (hwAt(yL) + hwAt(yR));
+  }
+  const p0 = [TX - 0.85 * hwAt(yL), yL];
+  const p2 = [TX + 0.85 * hwAt(yR), yR];
+  const q = quad(p0, [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 + 2 * row.sag], p2);
+  const len = p2[0] - p0[0];
+  const n = row.text.length;
+  // шаг флажков: вплотную (gap × ширина), но не шире, чем позволяет верёвка
+  const step = Math.min((row.flag[0] * row.gap) / len, 0.94 / n);
+  const w = Math.min(row.flag[0], step * len * 0.92);
+  const k0 = w / row.flag[0];
   return {
-    wire: `M${p0[0]} ${p0[1]}Q${c[0]} ${c[1]} ${p2[0]} ${p2[1]}`,
-    lamps: Array.from({ length: n }, (_, k) => at((k + 0.5) / n)),
+    d: q.d,
+    w,
+    h: row.flag[1] * k0,
+    font: row.font * k0,
+    flags: [...row.text].map((ch, k) => {
+      const u = 0.5 + (k - (n - 1) / 2) * step;
+      const [x, y] = q.at(u);
+      return { ch, x, y, angle: q.angle(u) };
+    }),
   };
+});
+
+function Bunting() {
+  return BUNTING.map((row, r) => (
+    <g key={r}>
+      <path d={row.d} fill="none" stroke="#b8860b" strokeWidth="2" strokeLinecap="round" />
+      {row.flags.map((f, k) => (
+        <g key={k} transform={`translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.angle.toFixed(1)})`}>
+          {/* вымпел: прямой верх на верёвке, острый низ */}
+          <path
+            d={`M${-row.w / 2} 0H${row.w / 2}L${row.w * 0.44} ${row.h * 0.6}L0 ${row.h}L${-row.w * 0.44} ${row.h * 0.6}Z`}
+            fill="url(#flag-fill)"
+            stroke="#d99a1e"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <text
+            y={row.h * 0.46}
+            textAnchor="middle"
+            fontSize={row.font}
+            fontWeight="800"
+            fill="#d33a26"
+            fontFamily="'Comic Sans MS', 'Chalkboard SE', Nunito, sans-serif"
+          >
+            {f.ch}
+          </text>
+        </g>
+      ))}
+    </g>
+  ));
 }
-const GARLANDS = TIERS.map(garland);
-const BALLS = [
-  [548, 548, '#e63946'], [664, 540, '#f4c95d'], [610, 560, '#457bd6'], [500, 520, '#b388ff'], [712, 510, '#e85d9a'],
-  [560, 456, '#f4c95d'], [652, 446, '#e63946'], [600, 470, '#2a9d8f'], [530, 420, '#457bd6'],
-  [580, 362, '#e85d9a'], [632, 350, '#f4c95d'], [556, 318, '#e63946'],
-  [602, 268, '#457bd6'], [584, 226, '#f4c95d'],
-];
+
 const GIFTS = [
-  [470, 590, 46, 34, '#e63946', '#f4c95d'],
-  [520, 598, 34, 28, '#457bd6', '#fff'],
-  [690, 592, 50, 32, '#2a9d8f', '#ffd54a'],
-  [740, 600, 30, 24, '#e85d9a', '#fff'],
+  [478, 600, 50, 38, '#e63946', '#f4c95d'],
+  [528, 606, 36, 28, '#457bd6', '#fff'],
+  [676, 604, 54, 36, '#2a9d8f', '#ffd54a'],
+  [728, 608, 32, 26, '#e85d9a', '#fff'],
 ];
-const STAR = (() => {
+const starPath = (cx, cy, r1, r2) => {
   const pts = [];
   for (let k = 0; k < 10; k++) {
-    const r = k % 2 ? 15 : 36;
+    const r = k % 2 ? r2 : r1;
     const a = -Math.PI / 2 + (k * Math.PI) / 5;
-    pts.push(`${(TX + r * Math.cos(a)).toFixed(1)} ${(150 + r * Math.sin(a)).toFixed(1)}`);
+    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`);
   }
   return `M${pts.join('L')}Z`;
-})();
+};
+const STAR = starPath(TX, STAR_Y, 38, 16);
+const sparkle = (x, y, r) => `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
 
-function BigTree() {
+// Ёлка разложена на три слоя: основа (ярусы с градиентами), огоньки с искорками и украшения.
+// Огоньки мигают дважды в секунду — в отдельном лёгком слое мигание не перерисовывает всю ёлку.
+function TreeBase() {
   return (
     <g>
-      <rect x={TX - 22} y="566" width="44" height="40" rx="6" fill="#6b4226" />
-      {TIERS.map(([top, bottom, w], t) => (
-        <g key={t}>
-          <path d={tierPath(top, bottom, w)} fill="#1f6b4f" />
-          <path d={`M${TX} ${top}L${TX + w} ${bottom}Q${TX + w / 2} ${bottom + 16} ${TX} ${bottom + 4}Z`} fill="#155540" />
-          <path d={`M${TX} ${top + 4}L${TX - w * 0.92} ${bottom - 4}`} stroke="#eef5ff" strokeWidth="5" strokeLinecap="round" opacity=".85" />
-          <path d={`M${TX} ${top}L${TX + 16} ${top + 22}Q${TX} ${top + 16} ${TX - 16} ${top + 22}Z`} fill="#f2f7ff" />
-        </g>
+      <defs>
+        <linearGradient id="tree-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3fa463" />
+          <stop offset="1" stopColor="#1f6f43" />
+        </linearGradient>
+        <linearGradient id="flag-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffe17a" />
+          <stop offset="1" stopColor="#f5b83a" />
+        </linearGradient>
+        <linearGradient id="star-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff3a6" />
+          <stop offset="1" stopColor="#f6b400" />
+        </linearGradient>
+        {ORNAMENT_COLORS.map(([light, dark], i) => (
+          <radialGradient key={i} id={`orn-${i}`} cx=".35" cy=".35" r=".75">
+            <stop offset="0" stopColor="#fff" stopOpacity=".95" />
+            <stop offset=".18" stopColor={light} />
+            <stop offset="1" stopColor={dark} />
+          </radialGradient>
+        ))}
+      </defs>
+      {/* юбка под ёлкой и ствол */}
+      <ellipse cx={TX} cy="598" rx="150" ry="20" fill="#b7202e" />
+      <ellipse cx={TX} cy="594" rx="150" ry="16" fill="#d7303f" />
+      {Array.from({ length: 13 }, (_, k) => (
+        <circle key={k} cx={TX - 138 + k * 23} cy={598 + Math.sin((k / 12) * Math.PI) * 10} r="4" fill="#fff" />
       ))}
-      {BALLS.map(([x, y, c], i) => (
+      <rect x={TX - 18} y="566" width="36" height="30" rx="5" fill="#6b4226" />
+      {/* ярусы: заливка, тень справа, снег на лапах */}
+      {TIERS.map(([top, bottom, w], t) => {
+        const n = lobes(w);
+        return (
+          <g key={t}>
+            <path d={tierPath(top, bottom, w)} fill="url(#tree-fill)" />
+            <path d={`M${TX} ${top}L${TX + w} ${bottom}Q${TX + w / 2} ${bottom + 15} ${TX} ${bottom + 6}Z`} fill="#0f4a2b" opacity=".35" />
+            <path d={`M${TX - 6} ${top + 10}L${TX - w * 0.78} ${bottom - 8}`} stroke="#7fd08f" strokeWidth="3" strokeLinecap="round" opacity=".45" />
+            {/* снег на кончиках лап: серп вдоль каждой волны края */}
+            <path
+              d={Array.from({ length: n }, (_, k) => {
+                const x0 = TX + w - (2 * w * k) / n;
+                const x1 = TX + w - (2 * w * (k + 1)) / n;
+                const xm = (x0 + x1) / 2;
+                return `M${x0.toFixed(1)} ${bottom}Q${xm.toFixed(1)} ${bottom + 15} ${x1.toFixed(1)} ${bottom}Q${xm.toFixed(1)} ${bottom + 4} ${x0.toFixed(1)} ${bottom}Z`;
+              }).join('')}
+              fill="#f4f9ff"
+              opacity=".95"
+            />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Провода гирлянды — статичные, лежат в основе ёлки. */
+function TreeWires() {
+  return LIGHTS.map((l, t) => <path key={t} d={l.d} fill="none" stroke="#173d26" strokeWidth="1.6" />);
+}
+
+/** Огоньки и искорки одной группы мигания (0, 1, 2). Каждая группа — свой слой: мигание гасит слой
+ *  целиком прозрачностью, это делает видеокарта без перерисовки картинки. */
+function TreeLights({ group }) {
+  return (
+    <g>
+      {LIGHTS.map((l, t) =>
+        l.bulbs.map(([x, y], k) => {
+          if ((k + t) % 3 !== group) return null;
+          const c = BULB_COLORS[(k + t * 2) % BULB_COLORS.length];
+          return (
+            <g key={`${t}-${k}`}>
+              <circle cx={x} cy={y + 4} r="11" fill={c} opacity=".3" />
+              <ellipse cx={x} cy={y + 5} rx="3.6" ry="5.2" fill={c} />
+              <rect x={x - 2} y={y - 1.5} width="4" height="3" rx="1" fill="#2c3e35" />
+            </g>
+          );
+        }),
+      )}
+      {SPARKLES.map(([x, y], i) => (i % 3 === group ? <path key={i} d={sparkle(x, y, 7)} fill="#fffbe0" /> : null))}
+    </g>
+  );
+}
+
+function TreeDecor() {
+  return (
+    <g>
+      {/* игрушки, трости, банты */}
+      {ORNAMENTS.map(([x, y, c, r], i) => (
         <g key={i}>
-          <rect x={x - 3} y={y - 15} width="6" height="5" rx="1" fill="#c9a227" />
-          <circle cx={x} cy={y} r="11" fill={c} />
-          <circle cx={x - 4} cy={y - 4} r="3.5" fill="#fff" opacity=".55" />
+          <line x1={x} y1={y - r - 6} x2={x} y2={y - r} stroke="#c9a227" strokeWidth="1.2" />
+          <rect x={x - 3} y={y - r - 3} width="6" height="4" rx="1" fill="#d4af37" />
+          <circle cx={x} cy={y} r={r} fill={`url(#orn-${c})`} />
         </g>
       ))}
-      {GARLANDS.map((g, t) => (
-        <g key={t}>
-          <path d={g.wire} fill="none" stroke="#0e3326" strokeWidth="2.5" />
-          {g.lamps.map(([x, y], k) => {
-            const cls = `lamp${(k + t) % 3}`;
-            const color = LAMP_COLORS[(k + t * 2) % LAMP_COLORS.length];
-            return (
-              <g key={k} className={cls}>
-                <circle cx={x} cy={y + 2} r="11" fill={color} opacity=".28" />
-                <circle cx={x} cy={y + 2} r="5.5" fill={color} />
-              </g>
-            );
-          })}
+      {CANES.map(([x, y, a], i) => (
+        <g key={i} transform={`translate(${x} ${y}) rotate(${a})`}>
+          <path d="M0 22V0a7 7 0 0 1 14 0" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+          <path d="M0 22V0a7 7 0 0 1 14 0" fill="none" stroke="#e63946" strokeWidth="5" strokeLinecap="round" strokeDasharray="4 4" />
         </g>
       ))}
-      <path d={STAR} fill="#ffd54a" stroke="#e0a800" strokeWidth="3" strokeLinejoin="round" />
+      {BOWS.map(([x, y], i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <path d="M0 0C-10 -9 -16 -2 -12 4C-8 8 -3 4 0 0ZM0 0C10 -9 16 -2 12 4C8 8 3 4 0 0Z" fill="#e0283a" />
+          <path d="M-1 1L-6 13M1 1L6 13" stroke="#e0283a" strokeWidth="3" strokeLinecap="round" />
+          <circle r="3.2" fill="#b3121f" />
+        </g>
+      ))}
+      <Bunting />
+      {/* звезда с лучами */}
+      <g stroke="#ffe27a" strokeWidth="2" strokeLinecap="round" opacity=".7">
+        {Array.from({ length: 12 }, (_, k) => {
+          const a = (k / 12) * Math.PI * 2;
+          const r0 = 44;
+          const r1 = k % 2 ? 56 : 66;
+          return <line key={k} x1={TX + r0 * Math.cos(a)} y1={STAR_Y + r0 * Math.sin(a)} x2={TX + r1 * Math.cos(a)} y2={STAR_Y + r1 * Math.sin(a)} />;
+        })}
+      </g>
+      <path d={STAR} fill="url(#star-fill)" stroke="#e0a000" strokeWidth="3" strokeLinejoin="round" />
+      <path d={starPath(TX, STAR_Y + 2, 18, 8)} fill="#fff8c8" opacity=".7" />
       {GIFTS.map(([x, y, w, h, c, r], i) => (
         <g key={i}>
           <rect x={x - w / 2} y={y - h} width={w} height={h} rx="3" fill={c} />
@@ -128,6 +315,11 @@ function BigTree() {
 }
 
 // ---------- хоровод ----------
+// Каждый слоник — HTML-блок из кусочков (тень с хвостиком, две ноги, тело, голова), каждый со своей
+// маленькой SVG. Блок и кусочки двигаются CSS-трансформациями — это собирает видеокарта, без перерисовки.
+// Сзади ёлки слоники лежат под ней (z-index), спереди — над ней.
+// Руки — тоже кусочки слоника под его телом: нарисованы один раз, а к руке соседа их тянут поворот
+// и растяжка. Поэтому рука уходит под своё тело и под тех, кто стоит ближе, — и не наезжает на слоников.
 
 const RING = { cx: 600, cy: 612, rx: 335, ry: 74 };
 const DANCERS = 12; // столько, чтобы соседям хватало рук
@@ -135,47 +327,59 @@ const SCARVES = ['#6c4bd1', '#2a9d8f', '#e85d9a', '#457bd6', '#f4a261', '#8bc34a
 const LAP = 26000; // мс на круг
 const STEP = 1.7; // шагов в секунду
 const SHOULDER = [15, -44]; // плечо слоника в его координатах (ноги — в 0,0)
+// рамка кусочков слоника в его координатах: x −40…40, y −100…10
+const BOX = { x: -40, y: -100, w: 80, h: 110 };
+const VIEW = `${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`;
+const pctX = (v) => `${((v / BOX.w) * 100).toFixed(2)}%`;
+const pctY = (v) => `${((v / BOX.h) * 100).toFixed(2)}%`;
+// свечение звезды — под ёлкой: над ней оно заставляет видеокарту пересобирать все верхние слои каждый кадр
+const Z = { back: 10, glow: 199, tree: 200, front: 300 };
+const ARM = 30; // длина нарисованной руки; к соседу её растягивают
 
-/** Слоник для хоровода, смотрит вправо. Ноги, голова, руки двигаются из requestAnimationFrame. */
-function Dancer({ i, layer, refs }) {
+/** Слоник для хоровода, смотрит вправо. */
+function Dancer({ i, refs }) {
   const look = LOOKS[(i * 3) % LOOKS.length];
   const set = (key) => (el) => {
-    ((refs.current[i] ??= [])[layer] ??= {})[key] = el;
+    (refs.current[i] ??= {})[key] = el;
   };
   return (
-    <g ref={set('root')} style={{ ...toneStyle(look.tone), display: 'none' }}>
-      {/* руки — в координатах сцены, тянутся к соседям */}
-      {[0, 1].map((k) => (
-        <g key={k}>
-          <path ref={set(`armO${k}`)} fill="none" stroke="#2b1712" strokeLinecap="round" />
-          <path ref={set(`arm${k}`)} fill="none" style={{ stroke: 'var(--ep-body)' }} strokeLinecap="round" />
-        </g>
-      ))}
-      <g ref={set('body')}>
+    <div className="sf-dancer" ref={set('root')} style={toneStyle(look.tone)}>
+      <svg viewBox={VIEW}>
         <ellipse cx="0" cy="1" rx="22" ry="5" fill="rgba(0,0,0,.2)" />
         <path d="M-19 -34q-9 4 -8 14" fill="none" style={{ stroke: 'var(--ep-dark)' }} strokeWidth="3" strokeLinecap="round" />
-        {[-9, 9].map((x, k) => (
-          <g key={x} ref={set(`leg${k}`)}>
-            <rect x={x - 6} y="-20" width="12" height="20" rx="5" style={{ fill: 'var(--ep-dark)' }} />
-            <rect x={x - 6} y="-4" width="12" height="4" rx="2" fill="#f6e6d8" />
-          </g>
-        ))}
+      </svg>
+      {[-9, 9].map((x, k) => (
+        <svg key={x} viewBox={VIEW} className="sf-part" ref={set(`leg${k}`)}>
+          <rect x={x - 6} y="-20" width="12" height="20" rx="5" style={{ fill: 'var(--ep-dark)' }} />
+          <rect x={x - 6} y="-4" width="12" height="4" rx="2" fill="#f6e6d8" />
+        </svg>
+      ))}
+      {[0, 1].map((k) => (
+        <svg key={`a${k}`} viewBox={VIEW} className="sf-part sf-arm" ref={set(`arm${k}`)}>
+          <path d={`M0 0Q${ARM / 2} 5 ${ARM} 0`} fill="none" stroke="#2b1712" strokeWidth="9.5" strokeLinecap="round" />
+          <path d={`M0 0Q${ARM / 2} 5 ${ARM} 0`} fill="none" style={{ stroke: 'var(--ep-body)' }} strokeWidth="6.5" strokeLinecap="round" />
+        </svg>
+      ))}
+      {[0, 1].map((k) => (
+        <svg key={`h${k}`} viewBox={VIEW} className="sf-part sf-arm" ref={set(`hand${k}`)}>
+          <circle r="5.5" style={{ fill: 'var(--ep-body)' }} stroke="#2b1712" strokeWidth="1.5" />
+        </svg>
+      ))}
+      <svg viewBox={VIEW}>
         <ellipse cx="0" cy="-34" rx="20" ry="22" style={{ fill: 'var(--ep-body)' }} />
         <ellipse cx="3" cy="-30" rx="11" ry="14" style={{ fill: 'var(--ep-light)' }} opacity=".8" />
-        <g ref={set('head')}>
+      </svg>
+      <svg viewBox={VIEW} className="sf-part sf-head" ref={set('head')} overflow="visible">
+        <g transform="translate(0 -64) scale(1.08)">
           <ElephantHead scarf={SCARVES[i % SCARVES.length]} look={look} />
         </g>
-      </g>
-      {[0, 1].map((k) => (
-        <circle key={k} ref={set(`hand${k}`)} style={{ fill: 'var(--ep-body)' }} stroke="#2b1712" />
-      ))}
-    </g>
+      </svg>
+    </div>
   );
 }
 
 function useRoundDance(refs) {
   useEffect(() => {
-    const order = [[], []];
     const place = (t) => {
       const angle = (t / LAP) * Math.PI * 2;
       const st = DANCERS_STATE.map((_, i) => {
@@ -184,7 +388,7 @@ function useRoundDance(refs) {
         const s = 1.1 + 0.4 * depth;
         const p = (t / 1000) * STEP * Math.PI + i * 1.3;
         const bob = Math.abs(Math.sin(p)) * 3 * s;
-        return { a, s, p, front: Math.sin(a) > 0, x: RING.cx + RING.rx * Math.cos(a), y: RING.cy + RING.ry * Math.sin(a) - bob };
+        return { s, p, front: Math.sin(a) > 0, x: RING.cx + RING.rx * Math.cos(a), y: RING.cy + RING.ry * Math.sin(a) - bob };
       });
       // руки встречаются посередине между плечами соседей
       const shoulder = (d, toward) => [d.x + Math.sign(toward - d.x || 1) * SHOULDER[0] * d.s, d.y + SHOULDER[1] * d.s];
@@ -195,46 +399,26 @@ function useRoundDance(refs) {
         return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 10 * ((d.s + n.s) / 2)];
       });
       st.forEach((d, i) => {
-        const layer = d.front ? 1 : 0;
-        const el = refs.current[i]?.[layer];
-        const other = refs.current[i]?.[1 - layer];
+        const el = refs.current[i];
         if (!el?.root) return;
-        if (other?.root) other.root.style.display = 'none';
-        el.root.style.display = '';
-        // спереди идут влево — смотрят влево; сзади — вправо
-        el.body.setAttribute('transform', `translate(${d.x} ${d.y}) scale(${d.front ? -d.s : d.s} ${d.s})`);
-        el.leg0.setAttribute('transform', `translate(0 ${-Math.max(0, Math.sin(d.p)) * 6})`);
-        el.leg1.setAttribute('transform', `translate(0 ${-Math.max(0, -Math.sin(d.p)) * 6})`);
-        el.head.setAttribute('transform', `translate(0 -64) rotate(${Math.sin(d.p) * 6}) scale(1.08)`);
-        const prev = st[(i + DANCERS - 1) % DANCERS];
-        [
-          [hands[(i + DANCERS - 1) % DANCERS], prev.x],
-          [hands[i], st[(i + 1) % DANCERS].x],
-        ].forEach(([h, toward], k) => {
-          const [sx, sy] = shoulder(d, toward);
-          const path = `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${((sx + h[0]) / 2).toFixed(1)} ${(Math.max(sy, h[1]) + 8 * d.s).toFixed(1)} ${h[0].toFixed(1)} ${h[1].toFixed(1)}`;
-          el[`armO${k}`].setAttribute('d', path);
-          el[`armO${k}`].setAttribute('stroke-width', (9.5 * d.s).toFixed(1));
-          el[`arm${k}`].setAttribute('d', path);
-          el[`arm${k}`].setAttribute('stroke-width', (6.5 * d.s).toFixed(1));
-          el[`hand${k}`].setAttribute('cx', h[0].toFixed(1));
-          el[`hand${k}`].setAttribute('cy', h[1].toFixed(1));
-          el[`hand${k}`].setAttribute('r', (5.5 * d.s).toFixed(1));
-          el[`hand${k}`].setAttribute('stroke-width', (1.5 * d.s).toFixed(1));
-        });
-      });
-      // кто ниже на экране — тот ближе: перекладываем по глубине, только когда порядок поменялся
-      [0, 1].forEach((layer) => {
-        const ids = st
-          .map((d, i) => [d.y, i])
-          .filter(([, i]) => (st[i].front ? 1 : 0) === layer)
-          .sort((a, b) => a[0] - b[0])
-          .map(([, i]) => i);
-        if (ids.join() === order[layer].join()) return;
-        order[layer] = ids;
-        ids.forEach((i) => {
-          const root = refs.current[i]?.[layer]?.root;
-          root?.parentNode.appendChild(root);
+        // 1cqw = 12 единиц сцены; поворот слоника — вокруг ног; спереди идут влево и смотрят влево
+        el.root.style.transform = `translate(${((d.x + BOX.x) / 12).toFixed(3)}cqw, ${((d.y + BOX.y) / 12).toFixed(3)}cqw) scale(${d.front ? -d.s : d.s}, ${d.s})`;
+        el.root.style.zIndex = (d.front ? Z.front : Z.back) + Math.round(d.y - 500);
+        el.leg0.style.transform = `translateY(${pctY(-Math.max(0, Math.sin(d.p)) * 6)})`;
+        el.leg1.style.transform = `translateY(${pctY(-Math.max(0, -Math.sin(d.p)) * 6)})`;
+        el.head.style.transform = `rotate(${(Math.sin(d.p) * 6).toFixed(2)}deg)`;
+        // руки к соседям — в координатах слоника (он отражён, когда идёт спереди)
+        const fx = d.front ? -1 : 1;
+        const local = ([px, py]) => [((px - d.x) / d.s) * fx, (py - d.y) / d.s];
+        const nb = [st[(i + DANCERS - 1) % DANCERS], st[(i + 1) % DANCERS]];
+        const hs = [hands[(i + DANCERS - 1) % DANCERS], hands[i]];
+        [0, 1].forEach((k) => {
+          const [sx, sy] = local(shoulder(d, nb[k].x));
+          const [hx, hy] = local(hs[k]);
+          const len = Math.hypot(hx - sx, hy - sy);
+          const ang = Math.atan2(hy - sy, hx - sx);
+          el[`arm${k}`].style.transform = `translate(${pctX(sx)}, ${pctY(sy)}) rotate(${ang.toFixed(3)}rad) scaleX(${(len / ARM).toFixed(3)})`;
+          el[`hand${k}`].style.transform = `translate(${pctX(hx)}, ${pctY(hy)})`;
         });
       });
     };
@@ -253,6 +437,25 @@ function useRoundDance(refs) {
 const DANCERS_STATE = Array.from({ length: DANCERS });
 
 // ---------- снег из снежинок галереи ----------
+// SVG-снежинка с масками и тенью дорого рисуется: если браузер перерисовывает её на лету, бывают фризы.
+// Поэтому каждую снежинку один раз рисуем в картинку PNG (с запасом по размеру) и дальше крутим уже её.
+
+const FLAKE_PX = 128;
+const bitmapCache = new Map(); // svg data URL → blob URL картинки
+async function toBitmap(svgUrl) {
+  if (bitmapCache.has(svgUrl)) return bitmapCache.get(svgUrl);
+  const img = new Image();
+  img.src = svgUrl;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = FLAKE_PX;
+  canvas.height = FLAKE_PX;
+  canvas.getContext('2d').drawImage(img, 0, 0, FLAKE_PX, FLAKE_PX);
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const url = URL.createObjectURL(blob);
+  bitmapCache.set(svgUrl, url);
+  return url;
+}
 
 function useFlakeUrls(source) {
   const gallery = useGallery();
@@ -260,19 +463,42 @@ function useFlakeUrls(source) {
     () => Array.from({ length: RANDOM_FLAKES }, () => svgToDataUrl(buildSnowflakeSvg({ cuts: randomCuts(), paper: '#ffffff', bg: null }))),
     []
   );
-  return useMemo(() => {
+  const info = useMemo(() => {
     const flakes = (gallery || []).filter((i) => i.kind === 'snowflake' && i.snowflake);
     const all = flakes.length;
     const mine = flakes.filter((i) => isMine(i.id));
     const list = source === 'mine' ? mine : flakes;
     // перемешиваем, чтобы при большом выборе падали разные
     const shuffled = [...list].sort(() => Math.random() - 0.5).slice(0, FLAKES);
-    const urls = shuffled.map((i) => svgToDataUrl(buildSnowflakeSvg({ ...i.snowflake, bg: null })));
-    return { urls: urls.length ? urls : random, mine: mine.length, all, loading: !gallery };
+    const svgs = shuffled.map((i) => svgToDataUrl(buildSnowflakeSvg({ ...i.snowflake, bg: null })));
+    return { svgs: svgs.length ? svgs : random, mine: mine.length, all, loading: !gallery };
   }, [gallery, source, random]);
+
+  // картинки готовим по одной, отдавая управление между ними, — чтобы не подвесить анимацию
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const out = [];
+      for (const svg of info.svgs) {
+        try {
+          out.push(await toBitmap(svg));
+        } catch {
+          out.push(svg);
+        }
+        await new Promise((r) => setTimeout(r, 0));
+        if (!alive) return;
+      }
+      setUrls(out);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [info.svgs]);
+  return { ...info, urls };
 }
 
-function FlakeLayer({ urls }) {
+const FlakeLayer = memo(function FlakeLayer({ urls }) {
   const flakes = useMemo(
     () =>
       Array.from({ length: FLAKES }, (_, i) => ({
@@ -287,6 +513,7 @@ function FlakeLayer({ urls }) {
       })),
     []
   );
+  if (!urls.length) return null;
   return (
     <div className="sfall-snow" aria-hidden>
       {flakes.map((f) => (
@@ -309,7 +536,7 @@ function FlakeLayer({ urls }) {
       ))}
     </div>
   );
-}
+});
 
 // ---------- страница ----------
 
@@ -320,6 +547,43 @@ export default function Snowfall({ onClose }) {
   const { urls, mine, all, loading } = useFlakeUrls(source);
   const refs = useRef([]);
   useRoundDance(refs);
+  // сцена не зависит от переключателя и галереи — собираем её один раз, иначе каждое нажатие
+  // заново проходит по сотням элементов ёлки и слоников и анимация замирает
+  const scene = useMemo(
+    () => (
+      <div className="fair-stage">
+        <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
+          {SKY_STARS.map(([x, y, r], i) => (i % 4 ? <circle key={i} cx={x} cy={y} r={r} fill="#fff" /> : null))}
+          <circle cx="1060" cy="100" r="42" fill="#fff6d5" />
+          <circle cx="1076" cy="88" r="38" fill="#14295a" opacity=".92" />
+          <path d="M-600 700V500H0Q200 440 380 480T760 470T1200 480H1800V700Z" fill="#2c4f85" />
+          <path d="M-600 700V560H0Q300 520 600 552T1200 548H1800V700Z" fill="#dfe9f8" />
+          <ellipse cx="600" cy="625" rx="470" ry="92" fill="#eef4fc" />
+          <ellipse cx="600" cy="612" rx="352" ry="70" fill="none" stroke="#cddcf1" strokeWidth="6" />
+        </svg>
+        <svg className="fair-layer fair-live sf-twinkle" viewBox="0 0 1200 700" aria-hidden>
+          {SKY_STARS.map(([x, y, r], i) => (i % 4 ? null : <circle key={i} cx={x} cy={y} r={r} fill="#fff" />))}
+        </svg>
+        {DANCERS_STATE.map((_, i) => (
+          <Dancer key={i} i={i} refs={refs} />
+        ))}
+        <svg className="fair-layer" viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
+          <TreeBase />
+          <TreeWires />
+        </svg>
+        {[0, 1, 2].map((g) => (
+          <svg key={g} className={`fair-layer fair-live sf-lamps sf-lamps${g}`} viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
+            <TreeLights group={g} />
+          </svg>
+        ))}
+        <svg className="fair-layer" viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
+          <TreeDecor />
+        </svg>
+        <div className="sfall-star-glow" style={{ zIndex: Z.glow }} aria-hidden />
+      </div>
+    ),
+    [refs]
+  );
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -336,27 +600,7 @@ export default function Snowfall({ onClose }) {
 
   return (
     <div className="sfall" role="dialog" aria-modal="true" aria-label="Мой снегопад">
-      <div className="fair-stage">
-        <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
-          {SKY_STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" className={i % 4 ? undefined : 'twinkle'} />)}
-          <circle cx="1060" cy="100" r="42" fill="#fff6d5" />
-          <circle cx="1076" cy="88" r="38" fill="#14295a" opacity=".92" />
-          <path d="M-600 700V500H0Q200 440 380 480T760 470T1200 480H1800V700Z" fill="#2c4f85" />
-          <path d="M-600 700V560H0Q300 520 600 552T1200 548H1800V700Z" fill="#dfe9f8" />
-          <ellipse cx="600" cy="625" rx="470" ry="92" fill="#eef4fc" />
-          <ellipse cx="600" cy="612" rx="352" ry="70" fill="none" stroke="#cddcf1" strokeWidth="6" />
-        </svg>
-        <svg className="fair-layer fair-live" viewBox="0 0 1200 700" aria-hidden>
-          {DANCERS_STATE.map((_, i) => <Dancer key={i} i={i} layer={0} refs={refs} />)}
-        </svg>
-        <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
-          <BigTree />
-        </svg>
-        <div className="sfall-star-glow" aria-hidden />
-        <svg className="fair-layer fair-live" viewBox="0 0 1200 700" aria-hidden>
-          {DANCERS_STATE.map((_, i) => <Dancer key={i} i={i} layer={1} refs={refs} />)}
-        </svg>
-      </div>
+      {scene}
       <FlakeLayer urls={urls} />
       <div className="sfall-head">
         <div>
