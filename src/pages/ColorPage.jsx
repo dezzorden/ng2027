@@ -5,6 +5,8 @@ import { galleryDb, uid } from '../lib/db.js';
 import { navigate } from '../lib/router.js';
 import Modal from '../components/Modal.jsx';
 import { toast } from '../components/Toasts.jsx';
+import Elephant, { LOOKS } from '../components/Elephant.jsx';
+import { celebrate } from '../lib/celebrate.js';
 
 const PALETTE = [
   '#d62828', '#ff6b6b', '#f77f00', '#fcbf49', '#ffe066', '#f4d35e',
@@ -62,6 +64,10 @@ export default function ColorPage({ pageId }) {
     const next = tool === 'eraser' ? null : color;
     if ((fills[id] ?? null) === next) return;
     setHistory((h) => [...h.slice(-99), fills]);
+    // закрашена последняя пустая область — праздник
+    const total = host.querySelectorAll('[data-region]').length;
+    const count = Object.keys(fills).length + (next && !fills[id] ? 1 : 0) - (!next && fills[id] ? 1 : 0);
+    if (next && count === total && Object.keys(fills).length < total) celebrate();
     setFills((f) => {
       const copy = { ...f };
       if (next) copy[id] = next;
@@ -117,6 +123,7 @@ export default function ColorPage({ pageId }) {
       <div className="color-head">
         <a href="#/" className="back-link">← Все картинки</a>
         <h1>{page.title}</h1>
+        <Elephant pose="paint" scarf="#2a9d8f" look={LOOKS[4]} className="head-elephant" />
       </div>
 
       <div className="workspace">
@@ -212,6 +219,7 @@ function SaveDialog({ page, getResult, onClose }) {
         createdAt: Date.now(),
       });
       setSaved(true);
+      celebrate();
       toast('Работа сохранена в галерею ✨');
     } catch (err) {
       console.error(err);

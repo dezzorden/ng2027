@@ -5,6 +5,8 @@ import { downloadDataUrl, safeFileName, svgToDataUrl, svgToPng } from '../lib/sv
 import { toast } from '../components/Toasts.jsx';
 import { printTemplate } from '../lib/snowflakePrint.js';
 import { createPortal } from 'react-dom';
+import Elephant, { LOOKS } from '../components/Elephant.jsx';
+import RoundDance from '../components/WebTechTree.jsx';
 
 const fmtDate = (ts) =>
   new Date(ts).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -40,7 +42,9 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
 
   return (
     <section className="page">
-      <div className="hero">
+      <div className="hero hero-scene">
+        <Elephant pose="wave" scarf="#e85d9a" look={LOOKS[2]} className="hero-elephant left" />
+        <Elephant pose="cut" scarf="#2a9d8f" look={LOOKS[5]} className="hero-elephant right" />
         <h1>Галерея работ</h1>
         <p>
           {items.length
@@ -60,7 +64,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
 
       {!items.length ? (
         <div className="empty">
-          <div className="empty-icon">{tab.id === 'snowflakes' ? '❄️' : '🖼️'}</div>
+          <RoundDance className="empty-dance" />
           <h2>Здесь пока пусто</h2>
           <p>{empty.text}</p>
           <a className="btn primary" href={empty.href}>{empty.cta}</a>

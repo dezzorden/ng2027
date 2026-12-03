@@ -26,7 +26,26 @@ export default function Header({ route, mySnow, onToggleMySnow }) {
       <a href="#/" className="logo">
         <img src={brandLogo} alt="WebTech Department" className="logo-brand" />
         <span className="logo-sep" aria-hidden />
-        <span className="logo-icon" aria-hidden>🎄</span>
+        {/* пасхалка: ёлочка открывает ярмарку */}
+        <span
+          className="logo-icon"
+          role="button"
+          tabIndex={0}
+          aria-label="Секрет"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.dispatchEvent(new Event('open-fair'));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              window.dispatchEvent(new Event('open-fair'));
+            }
+          }}
+        >
+          🎄
+        </span>
         <span>Новогодняя раскраска</span>
       </a>
       <nav className="nav">

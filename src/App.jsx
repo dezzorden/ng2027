@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { UPLOAD_PATH, useRoute } from './lib/router.js';
 import Header from './components/Header.jsx';
 import Snow from './components/Snow.jsx';
 import MusicPlayer from './components/MusicPlayer.jsx';
 import Toasts from './components/Toasts.jsx';
+import Fireworks from './components/Fireworks.jsx';
+import Fair, { FairMini } from './components/Fair.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ColorPage from './pages/ColorPage.jsx';
 import GalleryPage from './pages/GalleryPage.jsx';
@@ -22,6 +24,12 @@ const readFlag = () => {
 export default function App() {
   const route = useRoute();
   const [mySnow, setMySnow] = useState(readFlag);
+  const [fair, setFair] = useState(false);
+  useEffect(() => {
+    const open = () => setFair(true);
+    window.addEventListener('open-fair', open);
+    return () => window.removeEventListener('open-fair', open);
+  }, []);
   const toggleMySnow = () => {
     const next = !mySnow;
     setMySnow(next);
@@ -53,11 +61,14 @@ export default function App() {
   return (
     <div className="app">
       <Snow mine={mySnow} />
+      <FairMini />
       <Header route={route} mySnow={mySnow} onToggleMySnow={toggleMySnow} />
       <main className="main">{page}</main>
       {/* Плеер вне страниц — музыка не прерывается при переходах */}
       <MusicPlayer />
       <Toasts />
+      <Fireworks />
+      {fair && <Fair onClose={() => setFair(false)} />}
     </div>
   );
 }

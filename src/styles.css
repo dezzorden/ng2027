@@ -49,6 +49,111 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   to { transform: translate(var(--drift), 105vh); }
 }
 @media (prefers-reduced-motion: reduce) { .flake { animation: none; display: none; } }
+.mountains { position: absolute; left: 0; bottom: calc(clamp(80px, 12vw, 170px) * .35); width: 100%; height: clamp(110px, 20vw, 300px); opacity: .7; }
+.drifts { position: absolute; left: 0; bottom: 0; width: 100%; height: clamp(80px, 12vw, 170px); }
+/* полумесяц с мягким свечением */
+.moon {
+  position: absolute; top: clamp(90px, 12vh, 130px); right: 7vw; width: clamp(44px, 5vw, 72px); aspect-ratio: 1; border-radius: 50%;
+  box-shadow: inset calc(clamp(44px, 5vw, 72px) * -.22) calc(clamp(44px, 5vw, 72px) * .12) 0 0 #fff3c9;
+  filter: drop-shadow(0 0 18px rgba(255, 238, 180, .45));
+  transform: rotate(-12deg);
+}
+
+/* огоньки: гирлянды на ёлках, паровозике, колесе */
+.lamp { fill: #ffd54a; animation: lamp 1.5s steps(1) infinite; }
+.lamp1 { fill: #ff6b6b; animation-delay: -.5s; }
+.lamp2 { fill: #7ee0ff; animation-delay: -1s; }
+@keyframes lamp { 0% { opacity: 1; } 50% { opacity: .25; } }
+.tree-star { transform-box: fill-box; transform-origin: center; animation: star 2s ease-in-out infinite; }
+@keyframes star { 50% { transform: scale(1.18); filter: drop-shadow(0 0 6px #ffd54a); } }
+
+/* паровозик Деда Мороза: проезжает раз в минуту */
+.train { position: absolute; bottom: calc(clamp(80px, 12vw, 170px) * .08); left: 0; width: 230px; animation: train 60s linear infinite; animation-delay: 4s; transform: translateX(-260px); }
+.train svg { display: block; width: 100%; height: auto; overflow: visible; }
+@keyframes train { 0% { transform: translateX(-260px); } 40%, 100% { transform: translateX(calc(100vw + 20px)); } }
+.wheel { transform-origin: 0 0; animation: wheel .6s linear infinite; }
+/* рельсы на снежной насыпи: верх рельса — на уровне низа колёс */
+.rails {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: calc(clamp(80px, 12vw, 170px) * .08 + 6px);
+  background:
+    linear-gradient(#aeb9cc, #7d8aa0) top / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, #6b4a33 0 7px, transparent 7px 18px) 0 2px / 100% 4px no-repeat,
+    linear-gradient(rgba(227, 237, 251, .75), rgba(227, 237, 251, .75)) 0 6px / 100% 100% no-repeat;
+}
+@keyframes wheel { to { transform: rotate(360deg); } }
+.train-smoke circle { fill: rgba(255, 255, 255, .7); animation: smoke 1.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.train-smoke circle:nth-child(2) { animation-delay: .4s; }
+.train-smoke circle:nth-child(3) { animation-delay: .8s; }
+@keyframes smoke { from { transform: translate(0, 0) scale(.6); opacity: .9; } to { transform: translate(-14px, -12px) scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .train, .lamp, .wheel, .tree-star, .train-smoke circle { animation: none !important; } .train { display: none; } }
+
+/* салют */
+.fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+
+/* ---------- слоники ---------- */
+.elephant { pointer-events: none; flex: none; position: relative; }
+.elephant-btn { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+.elephant-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 12px; }
+.elephant-tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: 220px; padding: 10px 14px; border-radius: 16px;
+  background: #fff; color: #1d2b4a; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center;
+  box-shadow: var(--shadow); pointer-events: auto; z-index: 30; animation: tip-in .25s ease;
+}
+.elephant-tip::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; }
+.head-elephant .elephant-tip, .hero-elephant.right .elephant-tip { left: auto; right: 0; transform: none; }
+.head-elephant .elephant-tip::after, .hero-elephant.right .elephant-tip::after { left: auto; right: 30px; }
+.head-elephant .elephant-tip { bottom: auto; top: calc(100% + 10px); }
+.head-elephant .elephant-tip::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff; }
+.hero-elephant.left .elephant-tip { left: 0; transform: none; }
+.hero-elephant.left .elephant-tip::after { left: 30px; }
+@keyframes tip-in { from { opacity: 0; translate: 0 6px; } }
+.elephant.cheer { animation: ep-cheer .6s ease-in-out 4; }
+@keyframes ep-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-22px) rotate(-6deg); } 60% { transform: translateY(-8px) rotate(5deg); } }
+.elephant-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3)); }
+.elephant-svg * { transform-box: view-box; }
+.ep-brush { transform-origin: 120px 84px; animation: ep-brush 1.6s ease-in-out infinite; }
+@keyframes ep-brush { 50% { transform: rotate(9deg); } }
+.ep-fill1, .ep-fill2 { animation: ep-paint 6s ease-in-out infinite; }
+.ep-fill2 { animation-delay: -3s; }
+@keyframes ep-paint { 0%, 15% { opacity: 0; } 45%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.ep-blade-a, .ep-blade-b { transform-origin: 0 0; animation: ep-snip .7s ease-in-out infinite; }
+.ep-blade-b { animation-name: ep-snip-b; }
+@keyframes ep-snip { 50% { transform: rotate(14deg); } }
+@keyframes ep-snip-b { 50% { transform: rotate(-14deg); } }
+.ep-bit { animation: ep-fall 2.4s linear infinite; opacity: 0; }
+.ep-bit2 { animation-delay: .8s; }
+.ep-bit3 { animation-delay: 1.6s; }
+@keyframes ep-fall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(-8px, 34px) rotate(200deg); } }
+.ep-wave { transform-origin: 50px 114px; animation: ep-wave 1.2s ease-in-out infinite; }
+@keyframes ep-wave { 50% { transform: rotate(22deg); } }
+.elephant { animation: ep-bob 3s ease-in-out infinite; }
+@keyframes ep-bob { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .elephant, .elephant * { animation: none !important; } .ep-fill1, .ep-fill2 { opacity: 1; } }
+
+.hero-scene { position: relative; }
+.hero-elephant { position: absolute; bottom: -18px; height: 150px; }
+.hero-elephant.left { left: 0; width: 157px; }
+.hero-elephant.right { right: 0; width: 206px; }
+.hero-elephant.elephant-cut { width: 173px; }
+.head-elephant { margin-left: auto; align-self: flex-end; height: 92px; margin-bottom: -10px; }
+.head-elephant.elephant-paint { width: 126px; }
+.head-elephant.elephant-cut { width: 106px; }
+@media (max-width: 1100px) {
+  .hero-scene { padding-top: 120px; }
+  .hero-elephant { top: 0; bottom: auto; height: 116px; }
+  .hero-elephant.left { left: calc(50% - 130px); width: 121px; }
+  .hero-elephant.right { right: calc(50% - 160px); width: 159px; }
+  .hero-elephant.elephant-cut { width: 134px; right: calc(50% - 140px); }
+}
+@media (max-width: 560px) {
+  .color-head { position: relative; }
+  .color-head h1 { padding-right: 90px; min-height: 62px; }
+  .head-elephant { position: absolute; right: 0; top: -6px; height: 70px; margin: 0; }
+  .head-elephant.elephant-paint { width: 96px; }
+  .head-elephant.elephant-cut { width: 81px; }
+}
 
 /* ---------- шапка ---------- */
 .header {
@@ -62,9 +167,18 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .header::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px;
   background: repeating-linear-gradient(90deg, var(--red) 0 22px, var(--gold) 22px 44px, var(--green) 44px 66px);
-  opacity: .8;
+  opacity: .9;
   mask: radial-gradient(circle at 11px 0, #000 5px, transparent 6px) 0 0 / 22px 6px repeat-x;
+  animation: garland 1.8s steps(1) infinite;
 }
+/* бегущие огоньки: цвета сдвигаются на одну лампочку */
+@keyframes garland {
+  0% { background-position: 0 0; filter: brightness(1.15); }
+  33% { background-position: 22px 0; filter: brightness(.85); }
+  66% { background-position: 44px 0; filter: brightness(1.3); }
+}
+@media (prefers-reduced-motion: reduce) { .header::after { animation: none; } }
+.logo-icon { cursor: pointer; }
 .logo { display: flex; align-items: center; gap: 10px; font-family: 'Lobster', cursive; font-size: 26px; color: var(--gold); }
 .logo-brand { height: 34px; width: auto; display: block; flex: none; }
 .logo-sep { width: 1px; height: 30px; background: var(--border); margin: 0 4px; flex: none; }
@@ -159,7 +273,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   cursor: crosshair; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .canvas.eraser { cursor: cell; }
-.coloring-svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 200px); }
+.coloring-svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 250px); }
 .coloring-svg [data-region] { transition: fill .18s ease; }
 .coloring-svg [data-region]:hover { filter: brightness(.94); }
 .coloring-svg .pop { animation: pop .3s ease; transform-box: fill-box; transform-origin: center; }
@@ -312,9 +426,9 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 }
 .sf-panel > .sf-editor, .sf-panel > .sf-preview { margin: 0 auto; }
 /* оба окна целиком помещаются по высоте экрана и не растягиваются с пустыми полями */
-.sf-editor { width: min(100%, calc((100vh - 230px) * var(--sf-ratio, 1))); touch-action: none; user-select: none; cursor: crosshair; }
+.sf-editor { width: min(100%, calc((100vh - 245px) * var(--sf-ratio, 1))); touch-action: none; user-select: none; cursor: crosshair; }
 .sf-editor.tool-edit { cursor: default; }
-.sf-preview { aspect-ratio: 1; width: min(100%, calc(100vh - 230px)); }
+.sf-preview { aspect-ratio: 1; width: min(100%, calc(100vh - 245px)); }
 .sf-outline { fill: none; stroke: rgba(120, 140, 180, .7); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sf-editor { --sf-draw: #e63946; --sf-outline: #f4c95d; }
 /* тёмная кайма — линии видны на бумаге любого цвета */
@@ -357,3 +471,49 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 /* ---------- вход администратора ---------- */
 .admin-login { max-width: 380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .admin-bar { margin-top: 12px !important; font-size: 15px !important; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- хоровод в пустой галерее ---------- */
+.empty-dance { display: block; width: min(360px, 100%); height: auto; margin: 0 auto 8px; overflow: visible; }
+
+/* ---------- пасхалка: ярмарка ---------- */
+.fair {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden;
+  background: linear-gradient(180deg, #0b1a3a 0%, #152c57 55%, #27457a 100%);
+  animation: appear .4s ease;
+}
+.fair-scene { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; }
+.fair-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* на вертикальном экране сцена крупнее, листается вбок */
+@media (max-aspect-ratio: 1/1) {
+  .fair-svg { inset: auto 0 0 0; height: 80vh; width: calc(80vh * 12 / 7); }
+}
+.fair-fireworks { position: absolute; inset: 0; width: 100%; height: 60%; }
+.fair-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
+.fair-head h2 { margin: 0; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
+.fw-rotor { transform-origin: 300px 290px; animation: wheel 40s linear infinite; }
+.fw-cabin { transform-origin: 0 0; animation: wheel 40s linear infinite reverse; }
+.fair .lamp { animation-duration: 1s; }
+.twinkle { animation: lamp 2.4s steps(1) infinite; }
+.steam { animation: steam 2s ease-out infinite; }
+@keyframes steam { from { opacity: .8; transform: translateY(0); } to { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .fw-rotor, .fw-cabin, .steam, .twinkle { animation: none; } }
+
+/* миниатюра ярмарки на сугробах — часть фона: содержимое страницы над ней,
+   а пустые места страницы пропускают нажатия к ней */
+.main, .main > .page { pointer-events: none; }
+.main > *, .main > .page > * { pointer-events: auto; }
+.fair-mini {
+  position: fixed; left: max(10px, 2vw); bottom: calc(clamp(80px, 12vw, 170px) * .12); z-index: 1;
+  width: clamp(110px, 11vw, 170px); padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .35)); transition: transform .2s;
+}
+.fair-mini svg { display: block; width: 100%; height: auto; }
+.fair-mini:hover { transform: scale(1.08) translateY(-3px); }
+.fair-mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 10px; }
+.mini-rotor { transform-origin: 44px 50px; animation: wheel 18s linear infinite; }
+.mini-cabin { transform-origin: 0 0; animation: wheel 18s linear infinite reverse; }
+@media (prefers-reduced-motion: reduce) { .mini-rotor, .mini-cabin { animation: none; } }
+/* на телефоне плеер во всю ширину — ставим ярмарку над ним */
+@media (max-width: 560px) {
+  .fair-mini { bottom: 92px; width: 96px; }
+}

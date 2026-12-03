@@ -9,6 +9,8 @@ import { galleryDb, uid } from '../lib/db.js';
 import { navigate } from '../lib/router.js';
 import Modal from '../components/Modal.jsx';
 import { toast } from '../components/Toasts.jsx';
+import Elephant, { LOOKS } from '../components/Elephant.jsx';
+import { celebrate } from '../lib/celebrate.js';
 
 const PAPERS = ['#ffffff', '#dff3ff', '#a2d2ff', '#ffe066', '#ffc8dd', '#c77dff', '#80b918', '#e63946'];
 const BGS = ['#0e1e3e', '#1a759f', '#3a0ca3', '#0b6e4f', '#9d0208', '#111111', '#e9ecef'];
@@ -233,6 +235,7 @@ export default function SnowflakePage({ editId }) {
       <div className="color-head">
         <h1>{editId ? `Снежинка: ${title || '…'}` : 'Вырежи снежинку'}</h1>
         <span className="muted">Бумага сложена в {rays * 2} слоёв — вырезай на клине, а рядом сразу видно готовую снежинку.</span>
+        <Elephant pose="cut" scarf="#f4c95d" look={LOOKS[3]} className="head-elephant" />
       </div>
 
       <div className="workspace">
@@ -414,6 +417,7 @@ function SaveDialog({ svg, data, defaultTitle, onClose }) {
         createdAt: Date.now(),
       });
       setSaved(true);
+      celebrate();
       toast('Снежинка сохранена в галерею ❄️');
     } catch (err) {
       console.error(err);

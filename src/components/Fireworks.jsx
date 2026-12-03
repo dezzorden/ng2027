@@ -1,0 +1,100 @@
+import { useEffect, useRef } from 'react';
+import { CELEBRATE } from '../lib/celebrate.js';
+
+const COLORS = ['#f4c95d', '#e63946', '#2a9d8f', '#8ecae6', '#ff8fab', '#b388ff', '#ffffff'];
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Салют на canvas. По умолчанию — короткий залп на событие «celebrate».
+ * loop — салют без остановки (для сцены ярмарки); area — доля высоты, где взрываются ракеты.
+ */
+export default function Fireworks({ loop = false, area = 0.45, className = 'fireworks' }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (reduceMotion()) return undefined;
+    const canvas = ref.current;
+    const ctx = canvas.getContext('2d');
+    let parts = [];
+    let rockets = [];
+    let raf = 0;
+    let until = loop ? Infinity : 0;
+    let nextLaunch = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const launch = () => {
+      const w = canvas.width, h = canvas.height;
+      rockets.push({
+        x: w * (0.15 + Math.random() * 0.7),
+        y: h,
+        ty: h * (0.08 + Math.random() * area),
+        color: COLORS[(Math.random() * COLORS.length) | 0],
+      });
+    };
+    const burst = (r) => {
+      const n = 64;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const v = (2.2 + Math.random() * 2.6) * dpr;
+        parts.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: Math.random() < 0.2 ? '#fff' : r.color });
+      }
+    };
+
+    const tick = (t) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (t < until && t > nextLaunch) {
+        launch();
+        nextLaunch = t + (loop ? 700 : 350) + Math.random() * 500;
+      }
+      rockets = rockets.filter((r) => {
+        r.y -= 9 * dpr;
+        ctx.fillStyle = r.color;
+        ctx.fillRect(r.x - dpr, r.y, 2 * dpr, 6 * dpr);
+        if (r.y <= r.ty) {
+          burst(r);
+          return false;
+        }
+        return true;
+      });
+      parts = parts.filter((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.035 * dpr;
+        p.vx *= 0.985;
+        p.life -= 0.01;
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.6 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        return p.life > 0;
+      });
+      if (rockets.length || parts.length || t < until) raf = requestAnimationFrame(tick);
+      else raf = 0;
+    };
+
+    const start = () => {
+      until = performance.now() + 1800;
+      nextLaunch = 0;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    if (loop) raf = requestAnimationFrame(tick);
+    else window.addEventListener(CELEBRATE, start);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener(CELEBRATE, start);
+    };
+  }, [loop, area]);
+
+  return <canvas ref={ref} className={className} aria-hidden />;
+}
