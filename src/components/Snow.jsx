@@ -6,36 +6,44 @@ import { ElephantHead, LOOKS } from './Elephant.jsx';
 
 const MY_FLAKES = 14;
 
-export default function Snow({ count = 60, mine = false }) {
-  const flakes = useMemo(
+// Снег — три слоя (дальний, средний, ближний). Каждый слой — один элемент с узором из снежинок,
+// который сдвигается вниз целиком: браузер двигает 3 слоя на видеокарте вместо 60 отдельных снежинок.
+// Внутри слоя узор повторён дважды по высоте, поэтому сдвиг на высоту экрана зацикливается бесшовно.
+const LAYERS = [
+  { n: 26, size: [3, 5], opacity: [0.35, 0.6], duration: 26 },
+  { n: 20, size: [5, 8], opacity: [0.5, 0.8], duration: 17 },
+  { n: 12, size: [8, 12], opacity: [0.7, 1], duration: 11 },
+];
+const rnd = ([a, b]) => a + Math.random() * (b - a);
+
+export default function Snow({ mine = false }) {
+  const layers = useMemo(
     () =>
-      Array.from({ length: count }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 4 + Math.random() * 8,
-        duration: 8 + Math.random() * 14,
-        delay: -Math.random() * 20,
-        drift: (Math.random() - 0.5) * 80,
-        opacity: 0.4 + Math.random() * 0.6,
-      })),
-    [count]
+      LAYERS.map((l) =>
+        Array.from({ length: l.n }, (_, i) => ({
+          id: i,
+          left: Math.random() * 100,
+          top: Math.random() * 100,
+          size: rnd(l.size),
+          opacity: rnd(l.opacity),
+        }))
+      ),
+    []
   );
   return (
     <div className="snow" aria-hidden>
-      {flakes.map((f) => (
-        <span
-          key={f.id}
-          className="flake"
-          style={{
-            left: `${f.left}%`,
-            width: f.size,
-            height: f.size,
-            opacity: f.opacity,
-            animationDuration: `${f.duration}s`,
-            animationDelay: `${f.delay}s`,
-            '--drift': `${f.drift}px`,
-          }}
-        />
+      {LAYERS.map((l, k) => (
+        <div key={k} className="snow-layer" style={{ animationDuration: `${l.duration}s` }}>
+          {[0, 1].map((copy) =>
+            layers[k].map((f) => (
+              <span
+                key={`${copy}-${f.id}`}
+                className="flake"
+                style={{ left: `${f.left}%`, top: `${copy * 50 + f.top / 2}%`, width: f.size, height: f.size, opacity: f.opacity }}
+              />
+            ))
+          )}
+        </div>
       ))}
       {mine && <MyFlakes />}
       <Drifts />

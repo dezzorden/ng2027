@@ -18,7 +18,7 @@ const TONES = {
   berry: ['#d8394f', '#b2283d', '#e65f72', '#f6a6c1'],
   brick: ['#c9402e', '#a3301f', '#da5f4b', '#efa49a'],
 };
-const toneStyle = (tone = 'red') => {
+export const toneStyle = (tone = 'red') => {
   const [body, dark, light, ear] = TONES[tone] || TONES.red;
   return { '--ep-body': body, '--ep-dark': dark, '--ep-light': light, '--ep-ear': ear };
 };
@@ -427,6 +427,8 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
     <div className={`elephant elephant-${pose} ${cheer ? 'cheer' : ''} ${className}`}>
       <button type="button" className="elephant-btn" onClick={showTip} aria-label="Подсказка от слоника">
         <svg viewBox={POSE_VIEW[pose]} className="elephant-svg">
+          {/* мягкая тень под ногами — вместо CSS drop-shadow, который пересчитывался на каждом кадре анимации */}
+          <ellipse cx={Number(POSE_VIEW[pose].split(' ')[2]) / 2} cy="178" rx="62" ry="5" fill="rgba(0, 0, 0, .22)" />
           <ElephantArt pose={pose} scarf={scarf} look={look} />
         </svg>
       </button>

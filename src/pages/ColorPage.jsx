@@ -230,7 +230,7 @@ function SaveDialog({ page, getResult, onClose }) {
   };
 
   return (
-    <Modal title={saved ? 'Сохранено!' : 'Сохранить работу'} onClose={onClose}>
+    <Modal title={saved ? 'Сохранено!' : 'Сохранить работу'} onClose={onClose} clear={saved}>
       <div className="save-preview">
         <img src={svgToDataUrl(svg)} alt="Предпросмотр" />
       </div>

@@ -19,6 +19,9 @@ export function useRoute() {
 // Страница загрузки не показывается в меню — открывается только по этой ссылке.
 export const UPLOAD_PATH = '/zagruzka-kartinok-ded-moroz';
 
+// Ярмарка WebTech — пасхалка, открывается ёлочкой в шапке или миниатюрой на фоне.
+export const FAIR_PATH = '/fair';
+
 export function navigate(path) {
   window.location.hash = path;
 }

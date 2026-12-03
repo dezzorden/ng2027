@@ -1,10 +1,36 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ElephantArt, ElephantHead, LOOKS } from './Elephant.jsx';
+import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import { WebTechTree } from './WebTechTree.jsx';
-import Fireworks from './Fireworks.jsx';
+import Fireworks, { FIRE_AT } from './Fireworks.jsx';
+import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
+import { Confetti, Countdown, Rink, SantaWalk } from './FairLife.jsx';
+import {
+  CABIN_GIFT,
+  GIFTS_TOTAL,
+  GamesMenu,
+  GiftHuntHud,
+  HiddenGifts,
+  PRIZE_KEY,
+  SmallGift,
+  SnowCatch,
+  TirHud,
+  TirScene,
+  useTir,
+} from './FairGames.jsx';
 
-// Пасхалка: новогодняя ярмарка. Открывается нажатием на ёлочку в шапке.
+// Пасхалка: новогодняя ярмарка. Открывается нажатием на ёлочку в шапке или на миниатюру на фоне.
+// Можно нажимать: кабинки колеса, ларьки, звезду на ёлке и небо (салют).
+
+/** Свойства для кликабельного SVG-элемента (мышь + клавиатура). */
+const act = (fn, label) => ({
+  'data-act': '',
+  role: 'button',
+  tabIndex: 0,
+  'aria-label': label,
+  onClick: fn,
+  onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), fn(e)),
+});
 
 const WHEEL = { cx: 300, cy: 290, r: 190 };
 const CABIN_COLORS = ['#e63946', '#f4c95d', '#2a9d8f', '#457bd6', '#e85d9a', '#f4a261', '#8bc34a', '#b388ff'];
@@ -12,32 +38,101 @@ const RIDERS = ['#6c4bd1', '#2a9d8f', '#e85d9a', '#457bd6', '#f4a261', '#8bc34a'
 
 const STARS = Array.from({ length: 60 }, (_, i) => [(i * 197) % 1200, (i * 83) % 330, 0.6 + ((i * 7) % 5) / 4]);
 
-function Cabin({ i }) {
+// Колесо — отдельный HTML-слой: обод с лампочками крутит видеокарта (CSS transform),
+// кабинки — свои маленькие SVG, которые вращаются в обратную сторону и поэтому висят ровно.
+const BOX = 420; // сторона квадрата колеса в единицах сцены
+const pct = (v) => `${(v / BOX) * 100}%`;
+
+function Cabin({ i, x, y, active, onClick, gift, onGift }) {
   const color = CABIN_COLORS[i % CABIN_COLORS.length];
+  const look = LOOKS[(i + 3) % LOOKS.length];
   return (
-    <g className="fw-cabin">
-      <line x1="0" y1="0" x2="0" y2="14" stroke="#8d99ae" strokeWidth="3" />
-      <path d="M-27 16 Q0 2 27 16 Z" fill={color} />
-      <rect x="-24" y="15" width="48" height="40" rx="7" fill={color} />
-      <rect x="-19" y="20" width="38" height="22" rx="4" fill="#bde0fe" />
-      <g transform="translate(0 36) scale(.68)">
-        <ElephantHead scarf={RIDERS[i % RIDERS.length]} look={LOOKS[(i + 3) % LOOKS.length]} flip={i % 3 === 0} />
-      </g>
-      <rect x="-24" y="41" width="48" height="14" rx="5" fill={color} />
-      <rect x="-24" y="41" width="48" height="3" fill="rgba(255,255,255,.5)" />
-    </g>
+    <div
+      className={`fw-cabin${active ? ' active' : ''}`}
+      style={{ left: pct(x - 30), top: pct(y - 2), width: pct(60), height: pct(60) }}
+      {...act(onClick, 'Кабинка колеса обозрения')}
+    >
+      <svg viewBox="-30 -2 60 60" overflow="visible">
+        <line x1="0" y1="0" x2="0" y2="14" stroke="#8d99ae" strokeWidth="3" />
+        <path d="M-27 16 Q0 2 27 16 Z" fill={color} />
+        <rect x="-24" y="15" width="48" height="40" rx="7" fill={color} />
+        <rect x="-19" y="20" width="38" height="22" rx="4" fill="#bde0fe" />
+        <g transform="translate(0 36) scale(.68)">
+          <g className={active ? 'cabin-head' : undefined}>
+            <ElephantHead scarf={RIDERS[i % RIDERS.length]} look={look} flip={i % 3 === 0} />
+          </g>
+        </g>
+        {active && (
+          <g className="cabin-wave" style={toneStyle(look.tone)}>
+            <path d="M-12 42 C-16 34 -18 28 -15 21" fill="none" stroke="#2b1712" strokeWidth="7.5" strokeLinecap="round" />
+            <path d="M-12 42 C-16 34 -18 28 -15 21" fill="none" style={{ stroke: 'var(--ep-body)' }} strokeWidth="5.5" strokeLinecap="round" />
+          </g>
+        )}
+        {gift && (
+          <g
+            transform="translate(12 41)"
+            data-act=""
+            role="button"
+            tabIndex={0}
+            aria-label="Спрятанный подарок"
+            onClick={(e) => {
+              e.stopPropagation();
+              onGift(e.currentTarget);
+            }}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), onGift(e.currentTarget))}
+          >
+            <circle cy="-8" r="14" fill="transparent" />
+            <g className="hidden-gift">
+              <SmallGift color="#b388ff" size={0.8} />
+            </g>
+          </g>
+        )}
+        <rect x="-24" y="41" width="48" height="14" rx="5" fill={color} />
+        <rect x="-24" y="41" width="48" height="3" fill="rgba(255,255,255,.5)" />
+      </svg>
+    </div>
   );
 }
 
-function FerrisWheel() {
-  const { cx, cy, r } = WHEEL;
-  const at = (a, rr = r) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+/** Опоры колеса — в неподвижном заднем слое. */
+function WheelSupports() {
+  const { cx, cy } = WHEEL;
   return (
-    <g>
-      {/* опоры */}
+    <>
       <path d={`M${cx} ${cy}L${cx - 95} 600M${cx} ${cy}L${cx + 95} 600`} stroke="#6c7a93" strokeWidth="12" strokeLinecap="round" />
       <rect x={cx - 120} y="592" width="240" height="14" rx="5" fill="#5a667d" />
-      <g className="fw-rotor">
+    </>
+  );
+}
+
+/** Ось колеса — поверх вращающегося обода. */
+function WheelHub() {
+  const { cx, cy } = WHEEL;
+  return (
+    <>
+      <circle cx={cx} cy={cy} r="20" fill="#f4c95d" stroke="#c48f1a" strokeWidth="4" />
+      <circle cx={cx} cy={cy} r="7" className="lamp lamp1" />
+    </>
+  );
+}
+
+function FerrisWheel({ onCabin, giftCabin, onGift }) {
+  const [active, setActive] = useState({});
+  const timers = useRef({});
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+  const click = (i) => (e) => {
+    setActive((a) => ({ ...a, [i]: true }));
+    clearTimeout(timers.current[i]);
+    timers.current[i] = setTimeout(() => setActive((a) => ({ ...a, [i]: false })), 3000);
+    onCabin(e.currentTarget);
+  };
+  const { cx, cy, r } = WHEEL;
+  const at = (a, rr = r) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+  const x0 = cx - BOX / 2;
+  const y0 = cy - BOX / 2;
+  return (
+    <div className="fw-box fair-live">
+      <svg viewBox={`${x0} ${y0} ${BOX} ${BOX}`}>
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#d9a520" strokeWidth="7" />
         <circle cx={cx} cy={cy} r={r - 16} fill="none" stroke="#c48f1a" strokeWidth="3" />
         {Array.from({ length: 16 }, (_, i) => {
@@ -48,18 +143,14 @@ function FerrisWheel() {
           const [x, y] = at((i / 32) * Math.PI * 2);
           return <circle key={i} cx={x} cy={y} r="4.5" className={`lamp lamp${i % 3}`} />;
         })}
-        {Array.from({ length: 8 }, (_, i) => {
-          const [x, y] = at((i / 8) * Math.PI * 2 + 0.2);
-          return (
-            <g key={i} transform={`translate(${x} ${y})`}>
-              <Cabin i={i} />
-            </g>
-          );
-        })}
-      </g>
-      <circle cx={cx} cy={cy} r="20" fill="#f4c95d" stroke="#c48f1a" strokeWidth="4" />
-      <circle cx={cx} cy={cy} r="7" className="lamp lamp1" />
-    </g>
+      </svg>
+      {Array.from({ length: 8 }, (_, i) => {
+        const [x, y] = at((i / 8) * Math.PI * 2 + 0.2);
+        return (
+          <Cabin key={i} i={i} x={x - x0} y={y - y0} active={active[i]} onClick={click(i)} gift={i === giftCabin} onGift={onGift} />
+        );
+      })}
+    </div>
   );
 }
 
@@ -81,6 +172,7 @@ const GOODS = {
           <path d={`M${cx} 536h18l-3 20h-12z`} fill={['#fff', '#e63946', '#fff', '#2a9d8f'][i]} />
           <path d={`M${cx + 18} 540q7 2 0 9`} fill="none" stroke="#ccc" strokeWidth="2" />
           <path className="steam" d={`M${cx + 6} 530q-4 -6 0 -12q4 -6 0 -12`} fill="none" stroke="rgba(255,255,255,.6)" strokeWidth="2" />
+          <path className="steam steam2" d={`M${cx + 12} 532q4 -6 0 -12q-4 -6 0 -12`} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth="2" />
         </g>
       ))}
     </g>
@@ -98,10 +190,21 @@ const GOODS = {
   ),
 };
 
-function Stall({ x, color, sign, goods, seller, sellerLook }) {
+function Stall({ x, color, sign, goods, seller, sellerLook, chimney, sale, onBuy }) {
   const stripes = Array.from({ length: 8 }, (_, k) => k);
   return (
-    <g>
+    <g className="stall" {...act(onBuy, `Купить в ларьке «${sign}»`)}>
+      {chimney && (
+        <g>
+          <rect x={x + 112} y="404" width="16" height="30" fill="#6b3b22" />
+          <rect x={x + 109} y="400" width="22" height="7" rx="2" fill="#f2f7ff" />
+          <g className="train-smoke chimney-smoke" transform={`translate(${x + 120} 396)`}>
+            <circle r="5" />
+            <circle r="5" />
+            <circle r="5" />
+          </g>
+        </g>
+      )}
       {/* крыша со снегом */}
       <path d={`M${x - 8} 452L${x + 80} 414L${x + 168} 452Z`} fill="#7a4a2a" />
       <path d={`M${x - 10} 452L${x + 80} 412L${x + 170} 452Q${x + 140} 444 ${x + 120} 450Q${x + 90} 440 ${x + 60} 450Q${x + 30} 442 ${x - 10} 452Z`} fill="#f2f7ff" />
@@ -111,7 +214,9 @@ function Stall({ x, color, sign, goods, seller, sellerLook }) {
       <rect x={x + 12} y="486" width="136" height="72" rx="4" fill="#3b2416" />
       <rect x={x + 12} y="486" width="136" height="72" rx="4" fill="url(#stall-glow)" />
       <g transform={`translate(${x + 80} 528) scale(1.05)`}>
-        <ElephantHead scarf={seller} look={sellerLook} flip />
+        <g key={sale?.id} className={sale ? 'seller-nod' : undefined}>
+          <ElephantHead scarf={seller} look={sellerLook} flip />
+        </g>
       </g>
       {/* полосатый навес */}
       {stripes.map((k) => (
@@ -130,14 +235,27 @@ function Stall({ x, color, sign, goods, seller, sellerLook }) {
       <text x={x + 80} y="406" textAnchor="middle" fontSize="15" fontWeight="800" fill="#c1121f" fontFamily="Nunito, sans-serif">
         {sign}
       </text>
+      {/* продавец протягивает товар, над ларьком — «+1» */}
+      {sale && (
+        <g key={sale.id}>
+          <g transform={`translate(${x + 80} 540)`}>
+            <text className="sold-item" textAnchor="middle" fontSize="26">{sale.item}</text>
+          </g>
+          <g transform={`translate(${x + 80} 380)`}>
+            <text className="sold-plus" textAnchor="middle" fontSize="22" fontWeight="900" fill="#fff" fontFamily="Nunito, sans-serif">
+              +1 {sale.item}
+            </text>
+          </g>
+        </g>
+      )}
     </g>
   );
 }
 
 const STALLS = [
-  { x: 650, color: '#e63946', sign: 'Подарки', goods: 'gifts', seller: '#2a9d8f', sellerLook: LOOKS[7] },
-  { x: 830, color: '#2a9d8f', sign: 'Какао', goods: 'cocoa', seller: '#e85d9a', sellerLook: LOOKS[1] },
-  { x: 1010, color: '#457bd6', sign: 'Игрушки', goods: 'toys', seller: '#f4a261', sellerLook: LOOKS[6] },
+  { x: 650, color: '#e63946', sign: 'Подарки', goods: 'gifts', seller: '#2a9d8f', sellerLook: LOOKS[7], items: ['🎁', '🍪', '🍬'] },
+  { x: 830, color: '#2a9d8f', sign: 'Какао', goods: 'cocoa', seller: '#e85d9a', sellerLook: LOOKS[1], items: ['☕', '🥛'], chimney: true },
+  { x: 1010, color: '#457bd6', sign: 'Игрушки', goods: 'toys', seller: '#f4a261', sellerLook: LOOKS[6], items: ['🎈', '🧸', '⭐'] },
 ];
 const BUYERS = [
   { x: 628, scarf: '#6c4bd1', hold: 'bag', look: LOOKS[2] },
@@ -145,59 +263,345 @@ const BUYERS = [
   { x: 990, scarf: '#e85d9a', hold: 'gift', look: LOOKS[4] },
 ];
 
+const WISHES = [
+  'Пусть всё задуманное сбудется! ✨',
+  'Тёплого какао и уютных вечеров ☕',
+  'Больше снега и меньше багов ❄️',
+  'Пусть каждый день будет праздником!',
+  'Здоровья, смеха и чудес 🎁',
+  'Новых открытий в Новом году 🚀',
+  'Пусть код работает с первого раза!',
+  'Мандаринов и отличного настроения 🍊',
+  'Ярких идей и смелых проектов 💡',
+  'Тепла, уюта и верных друзей 🤝',
+  'Побольше поводов для салюта 🎆',
+  'Пусть мечты сбываются! 🌟',
+];
+
+const BASKET_KEY = 'fair-basket';
+const DECOR_KEY = 'fair-tree-decor';
+const MAX_DECOR = 40;
+const load = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || fallback;
+  } catch {
+    return fallback;
+  }
+};
+const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+// ёлка на ярмарке: translate(556 606) scale(1.1); игрушку вешаем внутрь силуэта
+const TREE = { x: 556, y: 606, s: 1.1 };
+// полосы между рядами флажков (координаты ёлки) — чтобы игрушки не закрывали буквы
+const FREE_BANDS = [[-174, -146], [-66, -54], [-15, -12]];
+function onTree(x, y) {
+  const raw = (y - TREE.y) / TREE.s;
+  const ly = FREE_BANDS.map(([a, b]) => Math.min(Math.max(raw, a), b)).reduce((best, v) => (Math.abs(v - raw) < Math.abs(best - raw) ? v : best));
+  const half = ((ly + 200) / 200) * 74 - 6;
+  const lx = Math.min(Math.max((x - TREE.x) / TREE.s, -half), half);
+  return [TREE.x + lx * TREE.s, TREE.y + ly * TREE.s];
+}
+
+// кого можно угостить: где стоит и где над ним облачко
+const FRIENDS = [
+  ...[628, 808, 990].map((x, i) => ({ key: `el-${i}`, bx: x, by: 560 })),
+  { key: 'el-g', bx: 90, by: 552 },
+];
+const thanks = (item) => {
+  if (DRINKS.includes(item)) return `${item} Тёпленькое! Спасибо!`;
+  if (FOOD.includes(item)) return `${item} Ням-ням! Спасибо!`;
+  return `${item} Ура, подарок! Спасибо!`;
+};
+
 export default function Fair({ onClose }) {
+  const svgRef = useRef(null);
+  const [effects, setEffects] = useState([]); // конфетти
+  const [sales, setSales] = useState({}); // ларёк → последняя покупка
+  const [basket, setBasket] = useState(() => load(BASKET_KEY, {}));
+  const [selected, setSelected] = useState(null); // выбранная в корзинке покупка
+  const [decor, setDecor] = useState(() => load(DECOR_KEY, [])); // игрушки на ёлке
+  const [fed, setFed] = useState(null); // { key, id, text } — кого угостили
+  const [note, setNote] = useState(null); // подсказка над корзинкой
+  const [menu, setMenu] = useState(null); // позиция меню игр у луны
+  const [wish, setWish] = useState(null); // { id, text }
+  const nextId = useRef(0);
+  const timers = useRef([]);
+  const clicks = useRef([]);
+  const [game, setGame] = useState(null); // 'snow' | 'gifts' | 'tir'
+  const [round, setRound] = useState(0);
+  const [found, setFound] = useState([]); // найденные подарки
+  const [prize, setPrize] = useState(() => localStorage.getItem(PRIZE_KEY) === '1');
+  const tir = useTir(round, game === 'tir');
+
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+    const t = timers.current;
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      t.forEach(clearTimeout);
     };
   }, [onClose]);
 
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+
+  /** Экранная точка → координаты сцены. */
+  const toScene = useCallback((clientX, clientY) => {
+    const m = svgRef.current.getScreenCTM().inverse();
+    const p = new DOMPoint(clientX, clientY).matrixTransform(m);
+    return [p.x, p.y];
+  }, []);
+
+  // кабинка: подсветка и взмах — в FerrisWheel; если кабинка наверху — конфетти
+  const confettiAt = (el) => {
+    const b = el.getBoundingClientRect();
+    const [x, y] = toScene(b.left + b.width / 2, b.top + b.height / 2);
+    const id = ++nextId.current;
+    setEffects((l) => [...l, { id, x, y }]);
+    later(() => setEffects((l) => l.filter((f) => f.id !== id)), 1800);
+    return y;
+  };
+  const onCabin = (el) => {
+    const b = el.getBoundingClientRect();
+    const [, y] = toScene(b.left + b.width / 2, b.top + b.height / 2);
+    if (y <= WHEEL.cy - WHEEL.r * 0.7) confettiAt(el);
+  };
+
+  const startGame = (g) => {
+    setMenu(null);
+    setGame(g);
+    setRound((r) => r + 1);
+    setFound([]);
+  };
+  const exitGame = () => setGame(null);
+  const onFind = (id, el) => {
+    if (found.includes(id)) return;
+    confettiAt(el);
+    const next = [...found, id];
+    setFound(next);
+    if (next.length >= GIFTS_TOTAL) window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { finale: true } }));
+  };
+  const onPrize = useCallback(() => {
+    localStorage.setItem(PRIZE_KEY, '1');
+    setPrize(true);
+  }, []);
+
+  const onBuy = (stall) => {
+    const item = stall.items[(Math.random() * stall.items.length) | 0];
+    const id = ++nextId.current;
+    setSales((s) => ({ ...s, [stall.x]: { id, item } }));
+    later(() => setSales((s) => (s[stall.x]?.id === id ? { ...s, [stall.x]: null } : s)), 1600);
+    setBasket((b) => {
+      const next = { ...b, [item]: (b[item] || 0) + 1 };
+      save(BASKET_KEY, next);
+      return next;
+    });
+  };
+
+  const showNote = (text) => {
+    const id = ++nextId.current;
+    setNote({ id, text });
+    later(() => setNote((n) => (n?.id === id ? null : n)), 2200);
+  };
+
+  // отдать покупку: target — элемент сцены с data-drop (слоник или ёлка)
+  const giveItem = (item, target, clientX, clientY) => {
+    const kind = target?.getAttribute('data-drop');
+    if (!kind) return showNote('Отдай покупку слонику или повесь на ёлку 🎄');
+    if (kind === 'tree') {
+      if (DRINKS.includes(item)) return showNote(`${item} на ёлку не повесишь — угости слоника!`);
+      const [x, y] = onTree(...toScene(clientX, clientY));
+      setDecor((d) => {
+        const next = [...d, { id: Date.now(), item, x: Math.round(x), y: Math.round(y) }].slice(-MAX_DECOR);
+        save(DECOR_KEY, next);
+        return next;
+      });
+    } else {
+      const id = ++nextId.current;
+      setFed({ key: kind, id, text: thanks(item) });
+      later(() => setFed((f) => (f?.id === id ? null : f)), 2400);
+    }
+    setBasket((b) => {
+      const next = { ...b, [item]: b[item] - 1 };
+      if (next[item] <= 0) {
+        delete next[item];
+        setSelected((s) => (s === item ? null : s));
+      }
+      save(BASKET_KEY, next);
+      return next;
+    });
+  };
+  const dropItem = (item, x, y) => giveItem(item, document.elementFromPoint(x, y)?.closest('[data-drop]'), x, y);
+
+  const openMenu = (e) => {
+    const m = e.currentTarget.getBoundingClientRect();
+    const f = e.currentTarget.closest('.fair').getBoundingClientRect();
+    setMenu((open) =>
+      open ? null : { top: Math.round(m.bottom - f.top + 10), right: Math.max(10, Math.round(f.right - m.right - 20)) }
+    );
+  };
+
+  const onStar = () => {
+    const id = ++nextId.current;
+    setWish((w) => {
+      const pool = WISHES.filter((t) => t !== w?.text);
+      return { id, text: pool[(Math.random() * pool.length) | 0] };
+    });
+    later(() => setWish((w) => (w?.id === id ? null : w)), 6500);
+  };
+
+  // клик по небу — ракета туда; 4 клика за 1,5 с — большой финал
+  const onSky = (e) => {
+    if (menu && !e.target.closest('[data-moon]')) {
+      setMenu(null);
+      return;
+    }
+    if (selected && !game) {
+      giveItem(selected, e.target.closest('[data-drop]'), e.clientX, e.clientY);
+      return;
+    }
+    if (game === 'tir') {
+      const [x, y] = toScene(e.clientX, e.clientY);
+      tir.miss(x, y);
+      return;
+    }
+    if (e.target.closest('[data-act]')) return;
+    const [, y] = toScene(e.clientX, e.clientY);
+    if (y > 460) return;
+    const now = performance.now();
+    clicks.current = [...clicks.current.filter((t) => now - t < 1500), now];
+    if (clicks.current.length >= 4) {
+      clicks.current = [];
+      window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { finale: true } }));
+    } else {
+      window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { x: e.clientX, y: e.clientY } }));
+    }
+  };
+
+  const basketItems = Object.entries(basket);
+  const wishW = wish ? wish.text.length * 8.4 + 36 : 0;
+
   return createPortal(
-    <div className="fair" role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
+    <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
       <Fireworks loop area={0.3} className="fair-fireworks" />
-      <div className="fair-scene">
-      <svg className="fair-svg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax meet">
-        <defs>
-          <radialGradient id="stall-glow" cx=".5" cy=".4" r=".7">
-            <stop offset="0" stopColor="#ffd88a" stopOpacity=".55" />
-            <stop offset="1" stopColor="#ffd88a" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" className={i % 4 ? undefined : 'twinkle'} />)}
-        <circle cx="1080" cy="90" r="34" fill="#fff6d5" />
-        <circle cx="1094" cy="80" r="30" fill="#152c57" opacity=".9" />
-        {/* горы и лес */}
-        <path d="M0 470L140 360L260 430L420 320L560 440L700 330L860 430L1000 340L1200 450V700H0Z" fill="#3c5f95" />
-        <path d="M140 360L172 386L150 384L126 372ZM420 320L456 350L430 346L396 340ZM700 330L736 360L708 356L676 350ZM1000 340L1034 368L1008 364L978 358Z" fill="#eaf2ff" />
-        <path d="M0 520Q300 470 600 510T1200 500V700H0Z" fill="#dfe9f8" />
-        <FerrisWheel />
-        <g transform="translate(556 606) scale(1.1)">
-          <WebTechTree />
-        </g>
-        {STALLS.map((s) => <Stall key={s.x} {...s} />)}
-        <path d="M0 600Q300 584 600 598T1200 592V700H0Z" fill="#eef4fc" />
-        {BUYERS.map((b, i) => (
-          <g key={i} transform={`translate(${b.x} 676) scale(.56)`}>
-            <g transform="translate(-95 -176)">
-              <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
+      <div className="fair-scene" onClick={onSky}>
+        <div className="fair-stage">
+          {/* слои сцены: неподвижные SVG + отдельные живые слои (колесо, каток, Дед Мороз), чтобы анимация не перерисовывала всю сцену */}
+          <svg ref={svgRef} className="fair-layer" viewBox="0 0 1200 700">
+            <defs>
+              <radialGradient id="stall-glow" cx=".5" cy=".4" r=".7">
+                <stop offset="0" stopColor="#ffd88a" stopOpacity=".55" />
+                <stop offset="1" stopColor="#ffd88a" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" className={i % 4 ? undefined : 'twinkle'} />)}
+            {/* луна — открывает меню мини-игр */}
+            <g className={`fair-moon${menu ? ' open' : ''}`} data-moon="" {...act(openMenu, 'Мини-игры')}>
+              <circle className="moon-glow" cx="1080" cy="90" r="46" />
+              <circle cx="1080" cy="90" r="34" fill="#fff6d5" />
+              <circle cx="1094" cy="80" r="30" fill="#152c57" opacity=".9" />
             </g>
-          </g>
-        ))}
-        <g transform="translate(210 676) scale(.6)">
-          <g transform="translate(-95 -176)">
-            <ElephantArt pose="wave" scarf="#2a9d8f" look={LOOKS[0]} hold="none" waving />
-          </g>
-        </g>
-      </svg>
+            {/* горы и лес */}
+            <path d="M-600 700V470H0L140 360L260 430L420 320L560 440L700 330L860 430L1000 340L1200 450H1800V700Z" fill="#3c5f95" />
+            <path d="M140 360L172 386L150 384L126 372ZM420 320L456 350L430 346L396 340ZM700 330L736 360L708 356L676 350ZM1000 340L1034 368L1008 364L978 358Z" fill="#eaf2ff" />
+            <path d="M-600 700V520H0Q300 470 600 510T1200 500H1800V700Z" fill="#dfe9f8" />
+            <Countdown />
+            <WheelSupports />
+          </svg>
+          <FerrisWheel
+            onCabin={onCabin}
+            giftCabin={game === 'gifts' && !found.includes('cabin') ? CABIN_GIFT : -1}
+            onGift={(el) => onFind('cabin', el)}
+          />
+          <svg className="fair-layer" viewBox="0 0 1200 700">
+            <WheelHub />
+            <g transform="translate(556 606) scale(1.1)" data-drop="tree">
+              <WebTechTree onStar={onStar} lit={wish ? wish.id : 0} />
+            </g>
+            {decor.map((d) => (
+              <g key={d.id} transform={`translate(${d.x} ${d.y})`}>
+                <text className="tree-decor" textAnchor="middle" dominantBaseline="middle" fontSize="17">
+                  {d.item}
+                </text>
+              </g>
+            ))}
+            {STALLS.map((s) => <Stall key={s.x} {...s} sale={sales[s.x]} onBuy={() => onBuy(s)} />)}
+            {game === 'gifts' && <HiddenGifts layer="back" found={found} onFind={onFind} />}
+            <path d="M-600 700V600H0Q300 584 600 598T1200 592H1800V700Z" fill="#eef4fc" />
+          </svg>
+          <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
+            <Rink />
+          </svg>
+          <svg className="fair-layer" viewBox="0 0 1200 700">
+            {BUYERS.map((b, i) => (
+              <g key={i} transform={`translate(${b.x} 676) scale(.56)`} data-drop={`el-${i}`}>
+                <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` ? 'fed-jump' : undefined}>
+                  <g transform="translate(-95 -176)">
+                    <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
+                  </g>
+                </g>
+              </g>
+            ))}
+            <g transform="translate(90 676) scale(.6)" data-drop="el-g">
+              <g key={fed?.key === 'el-g' ? fed.id : 0} className={fed?.key === 'el-g' ? 'fed-jump' : undefined}>
+                <g transform="translate(-95 -176)">
+                  <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+                </g>
+              </g>
+            </g>
+          </svg>
+          <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
+            <SantaWalk buyers={BUYERS} />
+          </svg>
+          <svg className="fair-layer" viewBox="0 0 1200 700">
+            {wish && (
+              <g key={wish.id} className="wish" transform="translate(556 640)">
+                <rect x={-wishW / 2} y="-20" width={wishW} height="40" rx="20" fill="#fff4e0" stroke="#f4c95d" strokeWidth="3" />
+                <text y="6" textAnchor="middle" fontSize="16" fontWeight="800" fill="#7a2a12" fontFamily="Nunito, sans-serif">
+                  {wish.text}
+                </text>
+              </g>
+            )}
+            {fed &&
+              FRIENDS.filter((f) => f.key === fed.key).map((f) => (
+                <g key={fed.id} transform={`translate(${Math.max(f.bx, 110)} ${f.by})`}>
+                  <g className="fed-bubble">
+                    <rect x={-(fed.text.length * 4.6 + 16)} y="-38" width={fed.text.length * 9.2 + 32} height="32" rx="16" fill="#fff" stroke="#f4c95d" strokeWidth="2.5" />
+                    <path d={`M${f.bx < 110 ? f.bx - 110 : 0} 0l-6 -8h12z`} fill="#fff" />
+                    <text y="-17" textAnchor="middle" fontSize="15" fontWeight="800" fill="#7a2a12" fontFamily="Nunito, sans-serif">
+                      {fed.text}
+                    </text>
+                  </g>
+                </g>
+              ))}
+            {game === 'gifts' && <HiddenGifts layer="front" found={found} onFind={onFind} />}
+            {game === 'tir' && <TirScene tir={tir} />}
+            {effects.map((f) => <Confetti key={f.id} x={f.x} y={f.y} />)}
+          </svg>
+        </div>
       </div>
       <div className="fair-head">
-        <h2>🎡 Ярмарка WebTech</h2>
+        <div>
+          <h2>🎡 Ярмарка WebTech</h2>
+          <p className="fair-hint">Нажимай на кабинки, ларьки, звезду и небо ✨ Мини-игры — на луне 🌙</p>
+        </div>
+        {/* корзинка — справа от заголовка (на телефоне — под ним), чтобы не закрывать слоников и колесо */}
+        {basketItems.length > 0 && !game && (
+          <Basket items={basketItems} selected={selected} onSelect={setSelected} onDrop={dropItem} />
+        )}
         <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">✕</button>
       </div>
+      {menu && !game && <GamesMenu pos={menu} onStart={startGame} onClose={() => setMenu(null)} />}
+      {game === 'snow' && <SnowCatch round={round} onAgain={() => startGame('snow')} onExit={exitGame} />}
+      {game === 'gifts' && <GiftHuntHud found={found} round={round} onAgain={() => startGame('gifts')} onExit={exitGame} />}
+      {game === 'tir' && <TirHud tir={tir} onAgain={() => startGame('tir')} onExit={exitGame} onPrize={onPrize} />}
+      {note && (
+        <p key={note.id} className="fair-note">
+          {note.text}
+        </p>
+      )}
     </div>,
     document.body
   );
@@ -212,7 +616,10 @@ export function FairMini() {
     <button type="button" className="fair-mini" onClick={open} title="Ярмарка WebTech" aria-label="Открыть ярмарку WebTech">
       <svg viewBox="0 0 160 120">
         <path d="M44 50L28 112M44 50L60 112" stroke="#6c7a93" strokeWidth="4" strokeLinecap="round" />
-        <g className="mini-rotor">
+      </svg>
+      {/* колесо — отдельный слой, его крутит видеокарта; кабинки вращаются обратно и висят ровно */}
+      <div className="mini-rotor">
+        <svg viewBox="2 8 84 84">
           <circle cx="44" cy="50" r="36" fill="none" stroke="#d9a520" strokeWidth="3" />
           {lamps.map((a, i) => (
             <g key={i}>
@@ -220,15 +627,23 @@ export function FairMini() {
               <circle cx={44 + 36 * Math.cos(a)} cy={50 + 36 * Math.sin(a)} r="2.2" className={`lamp lamp${i % 3}`} />
             </g>
           ))}
-          {cabins.map((a, i) => (
-            <g key={i} transform={`translate(${44 + 36 * Math.cos(a)} ${50 + 36 * Math.sin(a)})`}>
-              <g className="mini-cabin">
-                <rect x="-6" y="2" width="12" height="10" rx="2.5" fill={CABIN_COLORS[i]} />
-                <circle cy="6" r="3" fill="#e8452f" />
-              </g>
-            </g>
-          ))}
-        </g>
+        </svg>
+        {cabins.map((a, i) => {
+          const at = (v) => `${(v / 84) * 100}%`;
+          return (
+            <svg
+              key={i}
+              className="mini-cabin"
+              viewBox="-6 0 12 12"
+              style={{ left: at(36 * Math.cos(a) + 36), top: at(36 * Math.sin(a) + 42), width: at(12), height: at(12) }}
+            >
+              <rect x="-6" y="2" width="12" height="10" rx="2.5" fill={CABIN_COLORS[i]} />
+              <circle cy="6" r="3" fill="#e8452f" />
+            </svg>
+          );
+        })}
+      </div>
+      <svg className="mini-front" viewBox="0 0 160 120">
         <circle cx="44" cy="50" r="5" fill="#f4c95d" />
         {[[92, '#e63946'], [126, '#2a9d8f']].map(([x, c]) => (
           <g key={x}>

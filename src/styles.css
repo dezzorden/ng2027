@@ -38,17 +38,17 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 /* ---------- снег ---------- */
 .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.snow-layer {
+  position: absolute; left: 0; right: 0; top: -100vh; height: 200vh;
+  animation: snow-layer linear infinite; will-change: transform;
+}
+@keyframes snow-layer { from { transform: translateY(0); } to { transform: translateY(100vh); } }
 .flake {
   position: absolute;
-  top: -20px;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 30%, rgba(255,255,255,0) 72%);
-  animation: fall linear infinite;
 }
-@keyframes fall {
-  to { transform: translate(var(--drift), 105vh); }
-}
-@media (prefers-reduced-motion: reduce) { .flake { animation: none; display: none; } }
+@media (prefers-reduced-motion: reduce) { .snow-layer { animation: none; display: none; } }
 .mountains { position: absolute; left: 0; bottom: calc(clamp(80px, 12vw, 170px) * .35); width: 100%; height: clamp(110px, 20vw, 300px); opacity: .7; }
 .drifts { position: absolute; left: 0; bottom: 0; width: 100%; height: clamp(80px, 12vw, 170px); }
 /* полумесяц с мягким свечением */
@@ -60,9 +60,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 }
 
 /* огоньки: гирлянды на ёлках, паровозике, колесе */
-.lamp { fill: #ffd54a; animation: lamp 1.5s steps(1) infinite; }
-.lamp1 { fill: #ff6b6b; animation-delay: -.5s; }
-.lamp2 { fill: #7ee0ff; animation-delay: -1s; }
+/* мигают по общим «часам» (src/lib/blink.js): data-blink на <html> гасит одну из трёх групп */
+.lamp { fill: #ffd54a; }
+.lamp1 { fill: #ff6b6b; }
+.lamp2 { fill: #7ee0ff; }
+[data-blink="0"] .lamp0, [data-blink="1"] .lamp1, [data-blink="2"] .lamp2 { opacity: .25; }
 @keyframes lamp { 0% { opacity: 1; } 50% { opacity: .25; } }
 .tree-star { transform-box: fill-box; transform-origin: center; animation: star 2s ease-in-out infinite; }
 @keyframes star { 50% { transform: scale(1.18); filter: drop-shadow(0 0 6px #ffd54a); } }
@@ -89,7 +91,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 @media (prefers-reduced-motion: reduce) { .train, .lamp, .wheel, .tree-star, .train-smoke circle { animation: none !important; } .train { display: none; } }
 
 /* салют */
-.fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+.fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 55; }
 
 /* ---------- слоники ---------- */
 .elephant { pointer-events: none; flex: none; position: relative; }
@@ -111,7 +113,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 @keyframes tip-in { from { opacity: 0; translate: 0 6px; } }
 .elephant.cheer { animation: ep-cheer .6s ease-in-out 4; }
 @keyframes ep-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-22px) rotate(-6deg); } 60% { transform: translateY(-8px) rotate(5deg); } }
-.elephant-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3)); }
+.elephant-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .elephant-svg * { transform-box: view-box; }
 .ep-brush { transform-origin: 120px 84px; animation: ep-brush 1.6s ease-in-out infinite; }
 @keyframes ep-brush { 50% { transform: rotate(9deg); } }
@@ -132,7 +134,8 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 @keyframes ep-bob { 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .elephant, .elephant * { animation: none !important; } .ep-fill1, .ep-fill2 { opacity: 1; } }
 
-.hero-scene { position: relative; }
+/* высота не меньше слоников, иначе на короткой шапке (пустая галерея) они залезают под меню */
+.hero-scene { position: relative; min-height: 132px; }
 .hero-elephant { position: absolute; bottom: -18px; height: 150px; }
 .hero-elephant.left { left: 0; width: 157px; }
 .hero-elephant.right { right: 0; width: 206px; }
@@ -141,7 +144,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .head-elephant.elephant-paint { width: 126px; }
 .head-elephant.elephant-cut { width: 106px; }
 @media (max-width: 1100px) {
-  .hero-scene { padding-top: 120px; }
+  .hero-scene { padding-top: 120px; min-height: 0; }
   .hero-elephant { top: 0; bottom: auto; height: 116px; }
   .hero-elephant.left { left: calc(50% - 130px); width: 121px; }
   .hero-elephant.right { right: calc(50% - 160px); width: 159px; }
@@ -169,14 +172,10 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   background: repeating-linear-gradient(90deg, var(--red) 0 22px, var(--gold) 22px 44px, var(--green) 44px 66px);
   opacity: .9;
   mask: radial-gradient(circle at 11px 0, #000 5px, transparent 6px) 0 0 / 22px 6px repeat-x;
-  animation: garland 1.8s steps(1) infinite;
 }
-/* бегущие огоньки: цвета сдвигаются на одну лампочку */
-@keyframes garland {
-  0% { background-position: 0 0; filter: brightness(1.15); }
-  33% { background-position: 22px 0; filter: brightness(.85); }
-  66% { background-position: 44px 0; filter: brightness(1.3); }
-}
+/* бегущие огоньки: цвета сдвигаются на одну лампочку по общим «часам мигания» */
+[data-blink="1"] .header::after { background-position: 22px 0; }
+[data-blink="2"] .header::after { background-position: 44px 0; }
 @media (prefers-reduced-motion: reduce) { .header::after { animation: none; } }
 .logo-icon { cursor: pointer; }
 .logo { display: flex; align-items: center; gap: 10px; font-family: 'Lobster', cursive; font-size: 26px; color: var(--gold); }
@@ -282,7 +281,8 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .hint.warn { color: var(--gold); }
 
 /* ---------- модалка ---------- */
-.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(4, 10, 24, .7); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; animation: appear .2s; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(4, 10, 24, .7); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 16px; animation: appear .2s; transition: background .4s, backdrop-filter .4s; }
+.modal-backdrop.clear { background: transparent; backdrop-filter: none; }
 .modal { width: min(460px, 100%); background: #14294f; border: 1px solid var(--border); border-radius: 22px; padding: 20px 22px 22px; box-shadow: var(--shadow); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
 .modal-head h2 { margin: 0; font-size: 28px; color: var(--gold); }
@@ -340,20 +340,21 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   position: fixed; right: 18px; bottom: 18px; z-index: 40;
   display: flex; align-items: center; gap: 12px;
   background: rgba(14, 30, 62, .92); backdrop-filter: blur(10px);
-  border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px 8px 8px;
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 8px 6px 6px;
   box-shadow: var(--shadow);
 }
-.player.collapsed { padding: 8px; }
+.player.collapsed { padding: 5px; gap: 6px; }
 .player-disc {
-  width: 50px; height: 50px; flex: none; border-radius: 50%; border: none; font-size: 22px;
+  width: 42px; height: 42px; flex: none; border-radius: 50%; border: none; font-size: 22px;
   background: conic-gradient(from 0deg, var(--red), var(--gold), var(--green), var(--red));
   display: grid; place-items: center; position: relative;
 }
-.player-disc span { width: 34px; height: 34px; border-radius: 50%; background: #0e1e3e; display: grid; place-items: center; font-size: 17px; }
+.player-disc span { width: 28px; height: 28px; border-radius: 50%; background: #0e1e3e; display: grid; place-items: center; font-size: 17px; }
 .is-playing .player-disc { animation: spin 4s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.player-body { display: flex; align-items: center; gap: 14px; }
-.player-info { min-width: 0; width: 150px; position: relative; }
+.player-body { display: flex; align-items: center; gap: 10px; animation: player-in .2s ease; }
+@keyframes player-in { from { opacity: 0; transform: translateX(8px); } }
+.player-info { min-width: 0; width: 130px; position: relative; }
 .player-title { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eq { position: absolute; right: 0; top: 2px; display: flex; gap: 2px; align-items: flex-end; height: 14px; opacity: 0; transition: .3s; }
@@ -364,9 +365,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .player-title { padding-right: 24px; }
 @keyframes eq { 50% { height: 100%; } }
 .player-controls { display: flex; align-items: center; gap: 4px; }
-.play-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--gold); color: #1d1a0f; font-size: 15px; font-weight: 900; display: grid; place-items: center; }
+.play-btn { width: 36px; height: 36px; flex: none; border-radius: 50%; border: none; background: var(--gold); color: #1d1a0f; font-size: 15px; font-weight: 900; display: grid; place-items: center; }
 .play-btn:hover { filter: brightness(1.08); }
-.volume { width: 80px; accent-color: var(--gold); margin-left: 6px; }
+.volume { width: 70px; accent-color: var(--gold); margin-left: 4px; }
+.player-hide { font-size: 22px; line-height: 1; color: var(--muted); }
+.collapsed .play-btn { width: 32px; height: 32px; font-size: 13px; }
 
 /* ---------- уведомления ---------- */
 .toasts { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
@@ -384,7 +387,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .logo-brand { height: 26px; }
   .nav-link { padding: 7px 11px; font-size: 14px; }
   .player { left: 12px; right: 12px; bottom: 12px; border-radius: 22px; }
-  .player.collapsed { left: auto; }
+  .player.collapsed { left: auto; right: 12px; border-radius: 999px; }
   .player-body { flex: 1; justify-content: space-between; gap: 8px; }
   .player-info { width: auto; flex: 1; }
   .volume { display: none; }
@@ -474,6 +477,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 /* ---------- хоровод в пустой галерее ---------- */
 .empty-dance { display: block; width: min(360px, 100%); height: auto; margin: 0 auto 8px; overflow: visible; }
+/* хоровод: ёлка — неподвижная SVG, слоники — отдельные слои поверх и под ней */
+.round-dance { position: relative; aspect-ratio: 400 / 270; container-type: inline-size; }
+.round-dance-tree { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 1; }
+.dancer { position: absolute; left: 0; top: 0; width: 47.5%; height: 67.407%; transform-origin: 50% 96.7%; will-change: transform; }
+.dancer > svg { display: block; width: 100%; height: 100%; }
 
 /* ---------- пасхалка: ярмарка ---------- */
 .fair {
@@ -482,21 +490,33 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   animation: appear .4s ease;
 }
 .fair-scene { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; }
-.fair-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* сцена 1200×700, прижата к низу по центру; слои лежат друг на друге */
+.fair-stage {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: min(100%, 100vh * 12 / 7); aspect-ratio: 12 / 7;
+}
+.fair-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fair-layer > * { pointer-events: auto; }
+.fair-live { will-change: transform; }
 /* на вертикальном экране сцена крупнее, листается вбок */
 @media (max-aspect-ratio: 1/1) {
-  .fair-svg { inset: auto 0 0 0; height: 80vh; width: calc(80vh * 12 / 7); }
+  .fair-stage { left: 0; transform: none; width: calc(80vh * 12 / 7); }
 }
 .fair-fireworks { position: absolute; inset: 0; width: 100%; height: 60%; }
 .fair-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
+/* шапка поверх неба: пустые места пропускают нажатия к сцене (луна, салют) */
+.fair-head { pointer-events: none; align-items: flex-start; }
+.fair-head button { pointer-events: auto; }
 .fair-head h2 { margin: 0; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
-.fw-rotor { transform-origin: 300px 290px; animation: wheel 40s linear infinite; }
-.fw-cabin { transform-origin: 0 0; animation: wheel 40s linear infinite reverse; }
-.fair .lamp { animation-duration: 1s; }
-.twinkle { animation: lamp 2.4s steps(1) infinite; }
+/* колесо: квадрат 420×420 с центром (300, 290) в сцене 1200×700 */
+.fw-box { position: absolute; left: 7.5%; top: 11.4286%; width: 35%; height: 60%; pointer-events: none; animation: wheel 40s linear infinite; }
+.fw-box > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fw-cabin { position: absolute; pointer-events: auto; transform-origin: 50% 3.333%; animation: wheel 40s linear infinite reverse; }
+.fw-cabin > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+[data-blink="1"] .twinkle { opacity: .3; }
 .steam { animation: steam 2s ease-out infinite; }
 @keyframes steam { from { opacity: .8; transform: translateY(0); } to { opacity: 0; transform: translateY(-10px); } }
-@media (prefers-reduced-motion: reduce) { .fw-rotor, .fw-cabin, .steam, .twinkle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fw-box, .fw-cabin, .steam, .twinkle { animation: none; } }
 
 /* миниатюра ярмарки на сугробах — часть фона: содержимое страницы над ней,
    а пустые места страницы пропускают нажатия к ней */
@@ -505,15 +525,159 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .fair-mini {
   position: fixed; left: max(10px, 2vw); bottom: calc(clamp(80px, 12vw, 170px) * .12); z-index: 1;
   width: clamp(110px, 11vw, 170px); padding: 0; border: 0; background: none; cursor: pointer;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .35)); transition: transform .2s;
+  transition: transform .2s;
 }
 .fair-mini svg { display: block; width: 100%; height: auto; }
 .fair-mini:hover { transform: scale(1.08) translateY(-3px); }
 .fair-mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 10px; }
-.mini-rotor { transform-origin: 44px 50px; animation: wheel 18s linear infinite; }
-.mini-cabin { transform-origin: 0 0; animation: wheel 18s linear infinite reverse; }
+/* колесо миниатюры: квадрат 84×84 вокруг (44, 50) в сцене 160×120 */
+.mini-front { position: absolute; inset: 0; }
+.mini-rotor { position: absolute; left: 1.25%; top: 6.667%; width: 52.5%; height: 70%; animation: wheel 18s linear infinite; will-change: transform; }
+.mini-rotor > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mini-cabin { position: absolute; transform-origin: 50% 0; animation: wheel 18s linear infinite reverse; }
 @media (prefers-reduced-motion: reduce) { .mini-rotor, .mini-cabin { animation: none; } }
 /* на телефоне плеер во всю ширину — ставим ярмарку над ним */
 @media (max-width: 560px) {
-  .fair-mini { bottom: 92px; width: 96px; }
+  .fair-mini { width: 96px; }
 }
+
+/* ярмарка: интерактив */
+.fair [data-act] { cursor: pointer; outline: none; }
+.fair [data-act]:focus-visible { filter: drop-shadow(0 0 6px #ffd54a); }
+.fair-hint { margin: 2px 0 0; color: rgba(255, 255, 255, .75); font-size: clamp(12px, 1.4vw, 15px); text-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+.fw-cabin.active svg > rect:first-of-type { filter: drop-shadow(0 0 8px #ffe27a) brightness(1.15); }
+.cabin-wave { transform-origin: -12px 42px; animation: cabin-wave .5s ease-in-out infinite alternate; }
+@keyframes cabin-wave { from { transform: rotate(-18deg); } to { transform: rotate(22deg); } }
+.cabin-head { animation: ep-bob .5s ease-in-out infinite; }
+.confetti { animation: confetti 1.6s cubic-bezier(.2, .7, .4, 1) forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes confetti { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+.stall:hover > rect:nth-of-type(2) { filter: brightness(1.25); }
+.seller-nod { animation: seller-nod .6s ease-in-out; }
+@keyframes seller-nod { 30% { transform: translate(-6px, 4px) rotate(-8deg); } 70% { transform: translate(-2px, 0) rotate(3deg); } }
+.sold-item { animation: sold-item 1.6s ease-out forwards; }
+@keyframes sold-item { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 25% { transform: translate(0, 18px) scale(1.5); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(0, 0) scale(1.2); opacity: 0; } }
+.sold-plus { animation: sold-plus 1.6s ease-out forwards; paint-order: stroke; stroke: #c1121f; stroke-width: 4px; }
+@keyframes sold-plus { from { transform: translateY(10px); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
+.tree-star-btn { cursor: pointer; }
+.star-flash { animation: star-flash 1s ease-out, star 2s 1s ease-in-out infinite; }
+@keyframes star-flash { 30% { transform: scale(1.9) rotate(20deg); filter: drop-shadow(0 0 14px #fff6a0) brightness(1.4); } }
+.tree-lit .lamp { animation: lamp .35s steps(1) infinite; }
+.wish { animation: wish 6.5s ease forwards; }
+@keyframes wish { 0% { opacity: 0; transform: translate(556px, 660px) scale(.6); } 8%, 90% { opacity: 1; transform: translate(556px, 640px) scale(1); } 100% { opacity: 0; transform: translate(556px, 630px) scale(1); } }
+.chimney-smoke circle { fill: rgba(255, 255, 255, .55); }
+.steam2 { animation-delay: -1s; }
+.dizzy { animation: ep-bob .6s ease-in-out infinite; }
+.snow-puff { fill: #fff; transform-box: fill-box; transform-origin: center; animation: smoke .5s ease-out infinite; }
+.santa-gift { transform-box: fill-box; transform-origin: center bottom; animation: santa-gift .5s ease-out; }
+@keyframes santa-gift { from { transform: scale(0); } 70% { transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) {
+  .cabin-wave, .cabin-head, .confetti, .seller-nod, .sold-item, .sold-plus, .star-flash, .wish, .snow-puff, .dizzy { animation: none; }
+  .confetti { display: none; }
+}
+
+/* ярмарка: мини-игры */
+.fair-game-hud {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 16px;
+  padding: 8px 10px 8px 18px; border-radius: 999px; background: rgba(14, 30, 62, .92); border: 1px solid var(--border);
+  color: #fff; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap;
+}
+.fair-game-hud b { color: var(--gold); font-size: 1.2em; }
+.fair-game-hud-title { color: var(--gold); font-weight: 800; }
+.fair-game-result { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgba(4, 10, 24, .35); animation: appear .3s; }
+.fair-game-card { width: min(400px, 100%); text-align: center; background: #14294f; border: 1px solid var(--border); border-radius: 22px; padding: 18px 22px 20px; box-shadow: var(--shadow); color: #fff; }
+.fair-game-card h3 { margin: 4px 0 8px; color: var(--gold); font-size: 26px; }
+.fair-game-card p { margin: 4px 0; color: rgba(255, 255, 255, .85); }
+.fair-game-card .modal-actions { justify-content: center; }
+.result-dance { display: block; width: 100%; height: auto; margin: -10px 0 0; }
+.fair-game-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; touch-action: manipulation; }
+.game-flake {
+  position: absolute; top: -90px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center;
+  font-size: 44px; color: #fff; line-height: 1; filter: drop-shadow(0 0 6px rgba(160, 210, 255, .8));
+  animation: game-flake linear forwards; user-select: none; -webkit-user-select: none;
+}
+.game-flake img { width: 100%; height: 100%; border-radius: 50%; pointer-events: none; }
+.game-flake.gold { color: #ffd54a; filter: drop-shadow(0 0 10px #ffd54a) drop-shadow(0 0 3px #fff); }
+.game-flake.gold img { filter: sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15); }
+@keyframes game-flake { to { transform: translate(var(--sway), calc(100vh + 120px)) rotate(240deg); } }
+.game-pop { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900; font-size: 24px; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .5); animation: game-pop .7s ease-out forwards; }
+.game-pop.gold { color: #ffd54a; font-size: 32px; }
+@keyframes game-pop { to { transform: translate(-50%, -150%); opacity: 0; } }
+.hidden-gift { animation: hidden-gift 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes hidden-gift { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-10deg); } 90% { transform: rotate(8deg); } 95% { transform: rotate(-4deg); } }
+.fair.game-tir .fair-scene { cursor: crosshair; }
+.fair.game-tir [data-act]:not([data-icicle]) { pointer-events: none; }
+.icicle { cursor: crosshair; transform-box: fill-box; transform-origin: center top; animation: icicle-in .25s ease-out; }
+@keyframes icicle-in { from { transform: scaleY(0); } }
+.icicle-shards path { transform-box: fill-box; animation: shard .5s ease-in forwards; }
+@keyframes shard { to { transform: translate(var(--dx), 40px) rotate(120deg); opacity: 0; } }
+.snowball { animation: snowball .26s ease-out forwards; }
+@keyframes snowball { to { transform: translate(var(--dx), var(--dy)) scale(.55); } }
+.snow-splat { transform-box: fill-box; transform-origin: center; animation: splat .55s ease-out forwards; }
+@keyframes splat { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+@media (max-width: 700px) {
+  .fair-game-hud { gap: 10px; font-size: 13px; padding-left: 12px; top: 74px; }
+  .fair-game-hud-title { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hidden-gift, .icicle { animation: none; } }
+
+/* ярмарка: меню игр на луне */
+.fair-moon { cursor: pointer; }
+.moon-glow { fill: rgba(255, 246, 213, .18); transform-box: fill-box; transform-origin: center; animation: moon-glow 2.6s ease-in-out infinite; }
+@keyframes moon-glow { 50% { transform: scale(1.25); opacity: .35; } }
+.fair-moon:hover .moon-glow, .fair-moon.open .moon-glow { fill: rgba(255, 246, 213, .4); }
+.fair-games-menu {
+  position: absolute; z-index: 5; width: min(300px, calc(100vw - 20px)); padding: 10px; border-radius: 20px;
+  background: rgba(14, 30, 62, .96); border: 1px solid var(--border); box-shadow: var(--shadow); animation: appear .2s;
+}
+.fair-games-menu-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px 8px; color: var(--gold); font-size: 18px; }
+.fair-games-item {
+  display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 0; border-radius: 14px;
+  background: none; color: #fff; text-align: left; cursor: pointer; font: inherit;
+}
+.fair-games-item:hover, .fair-games-item:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+.fair-games-item b { display: block; }
+.fair-games-item small { color: rgba(255, 255, 255, .65); }
+.fair-games-icon { font-size: 28px; }
+
+/* ярмарка: корзинка — перетаскивание и выбор покупок */
+.fair-basket-wrap { margin: 4px auto 0 clamp(16px, 3vw, 40px); pointer-events: none; }
+.fair-head > .icon-btn { margin-left: auto; }
+/* на узком экране корзинка переносится под заголовок */
+@media (max-width: 760px) {
+  .fair-head { flex-wrap: wrap; }
+  .fair-head > div:first-child { flex: 1 1 0; min-width: 0; }
+  .fair-head > .icon-btn { order: 1; }
+  .fair-basket-wrap { order: 2; flex-basis: 100%; margin: 10px 0 0; }
+}
+/* подсказка не мешает нажимать на сцену — нажатия ловит только сама корзинка */
+.fair-basket-wrap .fair-basket { pointer-events: auto; width: fit-content; }
+.fair-basket-tip { margin: 6px 0 0 6px; color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+.fair-basket {
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 30px);
+  padding: 6px 10px; border-radius: 999px; background: rgba(14, 30, 62, .9); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.fair-basket-icon { font-size: 22px; }
+.fair-basket-item {
+  padding: 5px 10px; border: 2px solid transparent; border-radius: 999px; background: rgba(255, 255, 255, .08);
+  color: #fff; font: inherit; font-weight: 800; font-size: 16px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.fair-basket-item:hover { background: rgba(255, 255, 255, .16); }
+.fair-basket-item * { pointer-events: none; }
+.fair-basket-item.selected { border-color: var(--gold); background: rgba(244, 201, 93, .2); }
+.fair-basket-item.dragging { opacity: .4; }
+.fair-basket-count { display: inline-block; animation: pop .4s ease; }
+.fair-drag-ghost { position: fixed; z-index: 200; transform: translate(-50%, -60%) scale(1.6); font-size: 26px; pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .4)); }
+.fair.holding [data-drop] { cursor: copy; }
+.fair-note {
+  position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 4; margin: 0; padding: 8px 16px; border-radius: 999px;
+  background: rgba(14, 30, 62, .92); color: #fff; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; animation: appear .2s;
+}
+.tree-decor { animation: decor-in .4s ease-out; transform-box: fill-box; transform-origin: center top; }
+@keyframes decor-in { from { transform: scale(0) translateY(-20px); } 70% { transform: scale(1.3); } }
+.fed-jump { transform-box: fill-box; transform-origin: center bottom; animation: ep-cheer .9s ease-in-out 2; }
+.fed-bubble { animation: fed-bubble 2.4s ease forwards; }
+@keyframes fed-bubble { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .moon-glow, .fed-jump, .fed-bubble, .tree-decor { animation: none; } }
+
+/* страница ярмарки: плеер и уведомления поверх сцены */
+.on-fair .player, .on-fair .toasts { z-index: 110; }

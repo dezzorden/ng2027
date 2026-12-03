@@ -428,7 +428,7 @@ function SaveDialog({ svg, data, defaultTitle, onClose }) {
   };
 
   return (
-    <Modal title={saved ? 'Сохранено!' : 'Сохранить снежинку'} onClose={onClose}>
+    <Modal title={saved ? 'Сохранено!' : 'Сохранить снежинку'} onClose={onClose} clear={saved}>
       <div className="save-preview sf" style={{ background: data.bg }}>
         <img src={svgToDataUrl(svg)} alt="Предпросмотр" />
       </div>

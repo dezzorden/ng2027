@@ -10,6 +10,8 @@ const CONFIG_TRACKS = MUSIC.map((t) => ({
   url: /^(https?:|data:|blob:|\/)/.test(t.src) ? t.src : `${import.meta.env.BASE_URL}${t.src}`,
 }));
 
+const OPEN_KEY = 'player-open';
+
 export default function MusicPlayer() {
   const audioRef = useRef(null);
   const synthRef = useRef(null);
@@ -17,7 +19,23 @@ export default function MusicPlayer() {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.6);
-  const [open, setOpen] = useState(true);
+  // по умолчанию плеер свёрнут в маленькую таблетку; выбор запоминаем
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleOpen = () =>
+    setOpen((o) => {
+      try {
+        localStorage.setItem(OPEN_KEY, o ? '0' : '1');
+      } catch {
+        /* без сохранения */
+      }
+      return !o;
+    });
   const [error, setError] = useState('');
   const playingRef = useRef(false);
   playingRef.current = playing;
@@ -116,9 +134,19 @@ export default function MusicPlayer() {
   return (
     <div className={`player ${open ? '' : 'collapsed'} ${playing ? 'is-playing' : ''}`}>
       <audio ref={audioRef} onEnded={() => switchTo(safeIndex + 1)} preload="none" />
-      <button className="player-disc" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Свернуть плеер' : 'Развернуть плеер'}>
+      <button
+        className="player-disc"
+        onClick={toggleOpen}
+        aria-label={open ? 'Свернуть плеер' : 'Развернуть плеер'}
+        title={open ? 'Свернуть плеер' : `Музыка: ${track.title}`}
+      >
         <span aria-hidden>🎵</span>
       </button>
+      {!open && (
+        <button className="play-btn" onClick={toggle} aria-label={playing ? 'Пауза' : 'Играть'}>
+          {playing ? '❚❚' : '▶'}
+        </button>
+      )}
       {open && (
         <div className="player-body">
           <div className="player-info">
@@ -146,6 +174,7 @@ export default function MusicPlayer() {
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="Громкость"
             />
+            <button className="icon-btn player-hide" onClick={toggleOpen} aria-label="Свернуть плеер" title="Свернуть плеер">›</button>
           </div>
         </div>
       )}

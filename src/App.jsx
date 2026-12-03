@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { UPLOAD_PATH, useRoute } from './lib/router.js';
+import { useEffect, useRef, useState } from 'react';
+import { FAIR_PATH, UPLOAD_PATH, navigate, useRoute } from './lib/router.js';
+import { useBlinkClock } from './lib/blink.js';
 import Header from './components/Header.jsx';
 import Snow from './components/Snow.jsx';
 import MusicPlayer from './components/MusicPlayer.jsx';
@@ -24,9 +25,12 @@ const readFlag = () => {
 export default function App() {
   const route = useRoute();
   const [mySnow, setMySnow] = useState(readFlag);
-  const [fair, setFair] = useState(false);
+  useBlinkClock();
+  // ярмарка — отдельная страница: под ней ничего не анимируется. Запоминаем, откуда пришли, чтобы туда вернуться.
+  const back = useRef('/');
+  if (route !== FAIR_PATH) back.current = route;
   useEffect(() => {
-    const open = () => setFair(true);
+    const open = () => navigate(FAIR_PATH);
     window.addEventListener('open-fair', open);
     return () => window.removeEventListener('open-fair', open);
   }, []);
@@ -39,6 +43,17 @@ export default function App() {
       /* без сохранения настройки */
     }
   };
+
+  if (route === FAIR_PATH) {
+    return (
+      <div className="app on-fair">
+        <Fair onClose={() => navigate(back.current === FAIR_PATH ? '/' : back.current)} />
+        {/* Плеер вне страниц — музыка не прерывается при переходах */}
+        <MusicPlayer />
+        <Toasts />
+      </div>
+    );
+  }
 
   let page;
   const colorMatch = route.match(/^\/color\/(.+)$/);
@@ -68,7 +83,6 @@ export default function App() {
       <MusicPlayer />
       <Toasts />
       <Fireworks />
-      {fair && <Fair onClose={() => setFair(false)} />}
     </div>
   );
 }

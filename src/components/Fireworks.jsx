@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { CELEBRATE } from '../lib/celebrate.js';
 
+// Запуск ракеты в точку экрана: detail = { x, y } (clientX/Y) или { finale: true } — большой финал.
+export const FIRE_AT = 'fire-at';
+
 const COLORS = ['#f4c95d', '#e63946', '#2a9d8f', '#8ecae6', '#ff8fab', '#b388ff', '#ffffff'];
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Салют на canvas. По умолчанию — короткий залп на событие «celebrate».
  * loop — салют без остановки (для сцены ярмарки); area — доля высоты, где взрываются ракеты.
+ * В режиме loop ещё слушает FIRE_AT — ракеты по клику.
  */
 export default function Fireworks({ loop = false, area = 0.45, className = 'fireworks' }) {
   const ref = useRef(null);
@@ -39,10 +43,10 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
       });
     };
     const burst = (r) => {
-      const n = 64;
+      const n = r.big ? 96 : 64;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        const v = (2.2 + Math.random() * 2.6) * dpr;
+        const v = (2.2 + Math.random() * 2.6) * dpr * (r.big ? 1.4 : 1);
         parts.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: Math.random() < 0.2 ? '#fff' : r.color });
       }
     };
@@ -86,13 +90,31 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
       nextLaunch = 0;
       if (!raf) raf = requestAnimationFrame(tick);
     };
-    if (loop) raf = requestAnimationFrame(tick);
-    else window.addEventListener(CELEBRATE, start);
+    const fireAt = ({ detail }) => {
+      const w = canvas.width, h = canvas.height;
+      const color = () => COLORS[(Math.random() * COLORS.length) | 0];
+      if (detail.finale) {
+        for (let i = 0; i < 14; i++) {
+          rockets.push({ x: w * (0.06 + (i / 13) * 0.88), y: h + i * 40 * dpr, ty: h * (0.1 + Math.random() * 0.45), color: color(), big: true });
+        }
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const x = (detail.x - rect.left) * dpr;
+      const ty = Math.min(Math.max((detail.y - rect.top) * dpr, h * 0.05), h * 0.9);
+      rockets.push({ x, y: h, ty, color: color() });
+    };
+
+    if (loop) {
+      raf = requestAnimationFrame(tick);
+      window.addEventListener(FIRE_AT, fireAt);
+    } else window.addEventListener(CELEBRATE, start);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       window.removeEventListener(CELEBRATE, start);
+      window.removeEventListener(FIRE_AT, fireAt);
     };
   }, [loop, area]);
 
