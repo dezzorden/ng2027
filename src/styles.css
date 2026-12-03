@@ -457,7 +457,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .sf-preview { width: min(70%, calc(100vh - 230px)); }
 }
 
-/* ---------- мой снегопад ---------- */
+/* ---------- мой снегопад: падающие снежинки из галереи ---------- */
 .flake-img { position: absolute; top: -80px; animation: fall-spin linear infinite; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
 @keyframes fall-spin {
   to { transform: translate(var(--drift), calc(100vh + 120px)) rotate(var(--spin)); }
@@ -468,7 +468,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   border: 1px solid var(--border); background: var(--panel); color: var(--muted); font-weight: 700; transition: .2s;
 }
 .snow-toggle:hover { color: var(--text); }
-.snow-toggle.active { background: rgba(162, 210, 255, .25); border-color: #a2d2ff; color: #fff; box-shadow: 0 0 16px rgba(162, 210, 255, .45); }
+.snow-toggle { text-decoration: none; }
 @media (max-width: 1100px) { .snow-toggle span { display: none; } }
 
 /* ---------- вход администратора ---------- */
@@ -476,7 +476,6 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .admin-bar { margin-top: 12px !important; font-size: 15px !important; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* ---------- хоровод в пустой галерее ---------- */
-.empty-dance { display: block; width: min(360px, 100%); height: auto; margin: 0 auto 8px; overflow: visible; }
 /* хоровод: ёлка — неподвижная SVG, слоники — отдельные слои поверх и под ней */
 .round-dance { position: relative; aspect-ratio: 400 / 270; container-type: inline-size; }
 .round-dance-tree { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 1; }
@@ -681,3 +680,31 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 /* страница ярмарки: плеер и уведомления поверх сцены */
 .on-fair .player, .on-fair .toasts { z-index: 110; }
+
+/* страница «Мой снегопад»: хоровод вокруг ёлки, снег из снежинок галереи */
+.sfall {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden;
+  background: linear-gradient(180deg, #081430 0%, #132a58 55%, #24467e 100%);
+  animation: appear .4s ease;
+}
+.sfall-star-glow {
+  position: absolute; left: 50%; top: 21.43%; width: 16%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(circle, rgba(255, 228, 120, .55), rgba(255, 228, 120, 0) 65%);
+  animation: sfall-glow 2.4s ease-in-out infinite; will-change: transform, opacity; pointer-events: none;
+}
+@keyframes sfall-glow { 50% { transform: translate(-50%, -50%) scale(1.25); opacity: .6; } }
+.sfall-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sfall-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
+.sfall-head h2 { margin: 0 0 8px; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
+.sfall-source { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14, 30, 62, .85); border: 1px solid var(--border); }
+.sfall-source button { white-space: nowrap; padding: 7px 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.sfall-source button:hover { color: #fff; }
+.sfall-source button.active { background: var(--gold); color: #3b2a07; }
+.sfall-note { margin: 8px 0 0; color: #fff; font-size: 14px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+.sfall-note a { color: var(--gold); font-weight: 700; }
+/* на вертикальном экране ёлка по центру, края сцены обрезаются */
+@media (max-aspect-ratio: 1/1) {
+  .sfall .fair-stage { left: 50%; transform: translateX(-50%); }
+}
+@media (max-width: 560px) { .sfall-source button { padding: 6px 10px; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .sfall-star-glow { animation: none; } }

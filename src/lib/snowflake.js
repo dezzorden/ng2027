@@ -71,32 +71,79 @@ export const editorView = (rays) => {
 };
 
 /**
- * Область, где вырезы имеют силу: сам клин бумаги (с крошечным запасом против швов).
- * Как с настоящими ножницами — всё, что нарисовано за линией сгиба, режет воздух.
+ * Область для отвалившихся кусочков: клин с небольшим запасом против швов.
+ * Радиус с запасом: за краем листа бумаги нет, а сглаживание по общей дуге оставляло бы волосок.
  */
-// Радиус с запасом: за краем листа бумаги нет, а сглаживание по общей дуге оставляло бы волосок.
 export const cutClipPath = (rays) => wedgeOverlapPath(rays, 1, R + 5);
 
 // Копии бумаги чуть заходят друг на друга, чтобы между ними не было щелей.
 export const paperPath = (rays) => wedgeOverlapPath(rays, 0.4);
 
-// Тонкая обводка вырезов в маске: вырез и его зеркальная копия встречаются на сгибе встык,
-// и без нахлёста сглаживание оставляет на стыке белый волосок.
-export const CUT_OVERLAP = 0.3;
+// Клин без запаса — граница, по которой режут ножницы (для контуров вырезов на шаблоне печати).
+export const exactClipPath = (rays) => wedgeOverlapPath(rays, 0, R + 5);
+
+/** Обрезка выреза по двум линиям сгиба (полуплоскости x ≥ 0 и «до второго сгиба»). Пусто — null. */
+function clipToWedge(pts, rays) {
+  const t = rad(-90 + wedgeAngle(rays));
+  const n = [-Math.sin(t), Math.cos(t)]; // наружу за второй сгиб
+  const inside = [([x]) => x, ([x, y]) => -(x * n[0] + y * n[1])];
+  let poly = pts;
+  for (const f of inside) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const fa = f(a);
+      const fb = f(b);
+      if (fa >= 0) out.push(a);
+      if (fa >= 0 !== fb >= 0) {
+        const k = fa / (fa - fb);
+        out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]);
+      }
+    }
+    poly = out;
+    if (poly.length < 3) return null;
+  }
+  return poly;
+}
 
 /**
- * Маска с вырезами. Вырезы обрезаются по клину и добавляются вместе с отражениями через
- * обе линии сгиба — так вырез, пересекающий сгиб, корректно продолжается в соседней копии клина.
+ * Вырезы для маски: каждый обрезан точно по клину (нарисованное в воздухе за сгибом бумагу не режет)
+ * и вместе с отражениями через обе линии сгиба — одной фигурой. Вырез и его отражение встречаются
+ * на сгибе встык внутри одного контура, поэтому сглаживание не оставляет на стыке белого волоска.
+ * Отражения идут в обратном порядке точек — с тем же направлением обхода, что и сам вырез.
+ */
+export function maskCutPaths(cuts, rays) {
+  const t = rad(-90 + wedgeAngle(rays));
+  const c2 = Math.cos(2 * t);
+  const s2 = Math.sin(2 * t);
+  return cuts
+    .map((c) => {
+      const p = clipToWedge(c.pts, rays);
+      if (!p) return null;
+      const a = p.map(([x, y]) => [-x, y]).reverse();
+      const b = p.map(([x, y]) => [c2 * x + s2 * y, s2 * x - c2 * y]).reverse();
+      return { id: c.id, d: cutPath(p) + cutPath(a) + cutPath(b) };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Маска с вырезами: вырезы с отражениями (см. maskCutPaths) и отвалившиеся кусочки,
+ * которые тоже отражаются через обе линии сгиба.
  */
 function maskMarkup(id, cuts, rays) {
   const islands = findIslands(cuts, rays);
-  const paths = cuts.map((c) => `<path d="${cutPath(c.pts)}"/>`).join('') + islandPath(islands);
+  const paths = maskCutPaths(cuts, rays).map((c) => `<path d="${c.d}"/>`).join('');
   return (
     `<clipPath id="${id}-x"><path d="${cutClipPath(rays)}"/></clipPath>` +
     `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">` +
     `<rect x="-130" y="-130" width="260" height="260" fill="#fff"/>` +
-    `<g id="${id}-c" fill="#000" stroke="#000" stroke-width="${CUT_OVERLAP}" stroke-linejoin="round" clip-path="url(#${id}-x)">${paths}</g>` +
-    `<use href="#${id}-c" transform="${MIRROR_A}"/><use href="#${id}-c" transform="${mirrorB(rays)}"/>` +
+    `<g fill="#000">${paths}</g>` +
+    (islands.d
+      ? `<g id="${id}-c" fill="#000" clip-path="url(#${id}-x)">${islandPath(islands)}</g>` +
+        `<use href="#${id}-c" transform="${MIRROR_A}"/><use href="#${id}-c" transform="${mirrorB(rays)}"/>`
+      : '') +
     `</mask>`
   );
 }

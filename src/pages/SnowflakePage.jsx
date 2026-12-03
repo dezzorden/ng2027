@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_RAYS, FOLDS, MIRROR_A, SHAPES, CUT_OVERLAP, buildSnowflakeSvg, cutClipPath, cutPath, findIslands, dist, editorView, makeCut,
+  DEFAULT_RAYS, FOLDS, MIRROR_A, SHAPES, buildSnowflakeSvg, cutClipPath, cutPath, findIslands, dist, editorView, makeCut, maskCutPaths,
   mirrorB, placeShape, polyArea, randomCuts, simplify, wedgePath,
 } from '../lib/snowflake.js';
 import { printTemplate } from '../lib/snowflakePrint.js';
@@ -223,6 +223,7 @@ export default function SnowflakePage({ editId }) {
   );
   const view = editorView(rays);
   const islands = useMemo(() => findIslands(settledCuts, rays), [settledCuts, rays]);
+  const maskCuts = useMemo(() => maskCutPaths(cuts, rays), [cuts, rays]);
   const previewUrl = useMemo(() => svgToDataUrl(resultSvg), [resultSvg]);
   const sel = tool === 'edit' ? cuts.find((c) => c.id === selected) : null;
   const toolInfo = TOOLS.find((t) => t.id === tool);
@@ -338,12 +339,18 @@ export default function SnowflakePage({ editId }) {
                 <clipPath id={`${pid}-x`}><path d={cutClipPath(rays)} /></clipPath>
                 <mask id={`${pid}-m`} maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">
                   <rect x="-130" y="-130" width="260" height="260" fill="#fff" />
-                  <g id={`${pid}-c`} fill="#000" stroke="#000" strokeWidth={CUT_OVERLAP} strokeLinejoin="round" clipPath={`url(#${pid}-x)`}>
-                    {cuts.map((c) => <path key={c.id} d={cutPath(c.pts)} />)}
-                    {islands.d && <path d={islands.d} stroke="#000" strokeWidth="0.35" />}
+                  <g fill="#000">
+                    {maskCuts.map((c) => <path key={c.id} d={c.d} />)}
                   </g>
-                  <use href={`#${pid}-c`} transform={MIRROR_A} />
-                  <use href={`#${pid}-c`} transform={mirrorB(rays)} />
+                  {islands.d && (
+                    <>
+                      <g id={`${pid}-c`} fill="#000" clipPath={`url(#${pid}-x)`}>
+                        <path d={islands.d} stroke="#000" strokeWidth="0.35" />
+                      </g>
+                      <use href={`#${pid}-c`} transform={MIRROR_A} />
+                      <use href={`#${pid}-c`} transform={mirrorB(rays)} />
+                    </>
+                  )}
                 </mask>
                 <path id={`${pid}-w`} d={wedgePath(rays)} fill={paper} mask={`url(#${pid}-m)`} />
               </defs>

@@ -6,7 +6,6 @@ import { toast } from '../components/Toasts.jsx';
 import { printTemplate } from '../lib/snowflakePrint.js';
 import { createPortal } from 'react-dom';
 import Elephant, { LOOKS } from '../components/Elephant.jsx';
-import RoundDance from '../components/WebTechTree.jsx';
 
 const fmtDate = (ts) =>
   new Date(ts).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -64,7 +63,6 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
 
       {!items.length ? (
         <div className="empty">
-          <RoundDance className="empty-dance" />
           <h2>Здесь пока пусто</h2>
           <p>{empty.text}</p>
           <a className="btn primary" href={empty.href}>{empty.cta}</a>

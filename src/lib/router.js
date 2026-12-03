@@ -21,6 +21,7 @@ export const UPLOAD_PATH = '/zagruzka-kartinok-ded-moroz';
 
 // Ярмарка WebTech — пасхалка, открывается ёлочкой в шапке или миниатюрой на фоне.
 export const FAIR_PATH = '/fair';
+export const SNOWFALL_PATH = '/snowfall';
 
 export function navigate(path) {
   window.location.hash = path;

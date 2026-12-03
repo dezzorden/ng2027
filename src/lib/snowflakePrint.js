@@ -3,7 +3,7 @@
 // Снежинка симметрична относительно всех сгибов, поэтому после складывания заштрихованные
 // места всех слоёв совпадают — режем по рисунку верхнего слоя.
 import {
-  CUT_OVERLAP, DEFAULT_RAYS, FOLDS, MIRROR_A, paperPath, R, buildSnowflakeSvg, cutClipPath, cutPath, findIslands, islandPath, mirrorB, wedgeAngle,
+  DEFAULT_RAYS, FOLDS, MIRROR_A, paperPath, R, buildSnowflakeSvg, cutClipPath, cutPath, exactClipPath, findIslands, islandPath, maskCutPaths, mirrorB, wedgeAngle,
 } from './snowflake.js';
 
 const SQUARE_MM = 180;
@@ -53,14 +53,15 @@ function sheetSvg(cuts, rays, fold) {
     </pattern>
     <mask id="m" maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">
       <rect x="-130" y="-130" width="260" height="260" fill="#fff"/>
-      <g fill="#000" stroke="#000" stroke-width="${CUT_OVERLAP}" stroke-linejoin="round">
-        <g id="c" clip-path="url(#x)">${paths}</g>
+      <g fill="#000">
+        ${maskCutPaths(cuts, rays).map((c) => `<path d="${c.d}"/>`).join('')}
         <g id="i" clip-path="url(#x)">${islandPath(findIslands(cuts, rays))}</g>
-        <use href="#c" transform="${MIRROR_A}"/><use href="#c" transform="${mirrorB(rays)}"/>
         <use href="#i" transform="${MIRROR_A}"/><use href="#i" transform="${mirrorB(rays)}"/>
       </g>
     </mask>
     <clipPath id="x"><path d="${cutClipPath(rays)}"/></clipPath>
+    <clipPath id="xe"><path d="${exactClipPath(rays)}"/></clipPath>
+    <g id="c" clip-path="url(#xe)">${paths}</g>
     <clipPath id="k"><path d="${paperPath(rays)}"/></clipPath>
     <clipPath id="sq"><rect x="${-h}" y="${-h}" width="${2 * h}" height="${2 * h}"/></clipPath>
     <path id="w" d="${paperPath(rays)}" fill="#fff" mask="url(#m)"/>

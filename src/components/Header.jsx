@@ -4,23 +4,10 @@ const LINKS = [
   { href: '/gallery', label: 'Галерея', match: (r) => r.startsWith('/gallery') },
 ];
 
-import { useGallery } from '../hooks/useStore.js';
 import brandLogo from '../assets/webtech-logo.svg';
-import { toast } from './Toasts.jsx';
+import { SNOWFALL_PATH } from '../lib/router.js';
 
-export default function Header({ route, mySnow, onToggleMySnow }) {
-  const gallery = useGallery();
-  const hasFlakes = (gallery || []).some((i) => i.kind === 'snowflake');
-
-  const toggle = () => {
-    if (!mySnow && gallery && !hasFlakes) {
-      toast('Сначала вырежи и сохрани снежинку ❄️');
-      return;
-    }
-    onToggleMySnow();
-    toast(mySnow ? 'Твои снежинки больше не падают' : 'Теперь падают твои снежинки ❄️');
-  };
-
+export default function Header({ route }) {
   return (
     <header className="header">
       <a href="#/" className="logo">
@@ -46,7 +33,7 @@ export default function Header({ route, mySnow, onToggleMySnow }) {
         >
           🎄
         </span>
-        <span>Новогодняя раскраска</span>
+        <span>{route.startsWith('/snowflake') ? 'Новогодние снежинки' : route.startsWith('/gallery') ? 'Новогодняя галерея' : 'Новогодняя раскраска'}</span>
       </a>
       <nav className="nav">
         {LINKS.map((l) => (
@@ -55,14 +42,9 @@ export default function Header({ route, mySnow, onToggleMySnow }) {
           </a>
         ))}
       </nav>
-      <button
-        className={`snow-toggle ${mySnow ? 'active' : ''}`}
-        onClick={toggle}
-        aria-pressed={mySnow}
-        title={mySnow ? 'Выключить падение моих снежинок' : 'Включить падение моих снежинок из галереи'}
-      >
+      <a className="snow-toggle" href={`#${SNOWFALL_PATH}`} title="Хоровод слоников и снегопад из снежинок">
         ❄️<span>Мой снегопад</span>
-      </button>
+      </a>
     </header>
   );
 }
