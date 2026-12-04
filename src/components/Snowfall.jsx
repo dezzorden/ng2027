@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useGallery } from '../hooks/useStore.js';
 import { isMine } from '../lib/db.js';
 import { buildSnowflakeSvg, randomCuts } from '../lib/snowflake.js';
@@ -7,6 +8,7 @@ import { celebrate } from '../lib/celebrate.js';
 import { boop, chime, jingle, melody, moonChime, pop } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import Fireworks from './Fireworks.jsx';
+import { Wardrobe, lookOf, readMine, saveMine } from './MyElephant.jsx';
 import {
   Aurora, FxLayer, Gift, LEVELS, Moon, Sleigh, askTiltPermission, fxConfetti, fxDrop, fxGold, fxJack, fxNotes, fxSay,
   readLevel, useWind, writeLevel,
@@ -354,9 +356,8 @@ const WISHES = [
   'Ура, праздник!',
 ];
 
-/** Слоник для хоровода, смотрит вправо. */
-function Dancer({ i, refs }) {
-  const look = LOOKS[(i * 3) % LOOKS.length];
+/** Слоник для хоровода, смотрит вправо. look/scarf — наряд своего слоника. */
+const Dancer = memo(function Dancer({ i, refs, look = LOOKS[(i * 3) % LOOKS.length], scarf = SCARVES[i % SCARVES.length] }) {
   const set = (key) => (el) => {
     (refs.current[i] ??= {})[key] = el;
   };
@@ -389,12 +390,12 @@ function Dancer({ i, refs }) {
       </svg>
       <svg viewBox={VIEW} className="sf-part sf-head" ref={set('head')} overflow="visible">
         <g transform="translate(0 -64) scale(1.08)">
-          <ElephantHead scarf={SCARVES[i % SCARVES.length]} look={look} />
+          <ElephantHead scarf={scarf} look={look} />
         </g>
       </svg>
     </div>
   );
-}
+});
 
 function useRoundDance(refs) {
   useEffect(() => {
@@ -443,6 +444,16 @@ function useRoundDance(refs) {
           el[`hand${k}`].style.transform = `translate(${pctX(hx)}, ${pctY(hy)})`;
         });
       });
+      // табличка с именем своего слоника (он всегда первый) — над головой, но прячется за облачком
+      const tag = refs.current.nameTag;
+      if (tag) {
+        const d = st[0];
+        tag.style.transform = `translate(${(d.x / 12).toFixed(3)}cqw, ${((d.y - 94 * d.s) / 12).toFixed(3)}cqw) translate(-50%, -100%)`;
+        tag.style.zIndex = refs.current[0]?.root?.style.zIndex || '';
+        // видна недолго: при открытии и после того, как свой слоник что-то сказал
+        const talking = refs.current.wish?.until && refs.current.wish.i === 0;
+        tag.style.opacity = !talking && now < (refs.current.tagUntil ??= now + 4000) ? 1 : 0;
+      }
       const w = refs.current.wish;
       if (w?.until) {
         if (now > w.until) {
@@ -684,15 +695,16 @@ export default function Snowfall({ onClose }) {
     DANCERS_STATE.forEach((_, i) => (hops[i] = now + i * 70));
   };
   // слоник по нажатию прыгает и говорит пожелание
-  refs.current.poke = (i) => {
+  refs.current.poke = (i, text) => {
     const r = refs.current;
     (r.hops ??= {})[i] = performance.now();
-    r.wishN = ((r.wishN ?? -1) + 1) % WISHES.length;
+    if (!text) r.wishN = ((r.wishN ?? -1) + 1) % WISHES.length;
     const w = r.wish;
     if (w?.el) {
-      w.el.textContent = WISHES[r.wishN];
+      w.el.textContent = text || WISHES[r.wishN];
       w.i = i;
       w.until = performance.now() + 2600;
+      if (i === 0) r.tagUntil = w.until + 3000;
       w.el.style.display = 'block';
     }
     boop();
@@ -708,9 +720,10 @@ export default function Snowfall({ onClose }) {
   };
   // сцена не зависит от переключателя и галереи — собираем её один раз, иначе каждое нажатие
   // заново проходит по сотням элементов ёлки и слоников и анимация замирает
+  // свой слоник (первый в хороводе) — вне useMemo: меняется после примерочной
   const scene = useMemo(
     () => (
-      <div className="fair-stage">
+      <>
         <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
           {SKY_STARS.map(([x, y, r], i) => (i % 4 ? <circle key={i} cx={x} cy={y} r={r} fill="#fff" /> : null))}
           <path d="M-600 700V500H0Q200 440 380 480T760 470T1200 480H1800V700Z" fill="#2c4f85" />
@@ -721,9 +734,7 @@ export default function Snowfall({ onClose }) {
         <svg className="fair-layer fair-live sf-twinkle" viewBox="0 0 1200 700" aria-hidden>
           {SKY_STARS.map(([x, y, r], i) => (i % 4 ? null : <circle key={i} cx={x} cy={y} r={r} fill="#fff" />))}
         </svg>
-        {DANCERS_STATE.map((_, i) => (
-          <Dancer key={i} i={i} refs={refs} />
-        ))}
+        {DANCERS_STATE.map((_, i) => (i ? <Dancer key={i} i={i} refs={refs} /> : null))}
         <svg className="fair-layer" viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
           <TreeBase />
           <TreeWires />
@@ -742,16 +753,30 @@ export default function Snowfall({ onClose }) {
         <div className="sfall-star-glow" style={{ zIndex: Z.glow }} aria-hidden />
         <button type="button" className="sf-star-btn" style={{ zIndex: Z.front + 200 }} onClick={() => refs.current.star?.()} aria-label="Зажечь звезду" />
         <div className="sf-wish" ref={(el) => ((refs.current.wish ??= {}).el = el)} style={{ zIndex: Z.front + 300 }} aria-live="polite" />
-      </div>
+      </>
     ),
     [refs]
   );
+  const [myEl, setMyEl] = useState(readMine);
+  const [wardrobe, setWardrobe] = useState(false);
+  const myLook = useMemo(() => myEl && lookOf(myEl), [myEl]);
+  const saveMyEl = (v) => {
+    saveMine(v);
+    setMyEl(v);
+    setWardrobe(false);
+    refs.current.poke?.(0, `Привет! Я ${v.name || 'твой слоник'}!`);
+  };
+  const removeMyEl = () => {
+    saveMine(null);
+    setMyEl(null);
+    setWardrobe(false);
+  };
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => e.key === 'Escape' && (wardrobe ? setWardrobe(false) : onClose());
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, wardrobe]);
 
   const choose = (v) => {
     writeSource(v);
@@ -763,7 +788,13 @@ export default function Snowfall({ onClose }) {
   return (
     <div className={`sfall${party ? ' party' : ''}`} role="dialog" aria-modal="true" aria-label="Мой снегопад" onPointerDown={askTiltPermission}>
       <Aurora run={aurora} />
-      {scene}
+      <div className="fair-stage">
+        {scene}
+        <Dancer i={0} refs={refs} look={myLook || undefined} scarf={myEl?.scarf} />
+        <div className="sf-name" ref={(el) => (refs.current.nameTag = el)} hidden={!myEl}>
+          ★ {myEl?.name || 'Мой слоник'}
+        </div>
+      </div>
       <Moon onClick={moon} glow={aurora > 0} />
       <Constellation onLit={hopAll} />
       <Sleigh onDrop={sleighDrop} />
@@ -815,10 +846,17 @@ export default function Snowfall({ onClose }) {
             </p>
           )}
         </div>
-        <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">
-          ✕
-        </button>
+        <div className="sfall-right">
+          <button type="button" className="sfall-my" onClick={() => setWardrobe(true)} aria-label="Мой слоник" title="Наряди своего слоника">
+            🐘<span> Мой слоник</span>
+          </button>
+          <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">
+            ✕
+          </button>
+        </div>
       </div>
+      {/* поверх плеера музыки, поэтому не внутри .sfall */}
+      {wardrobe && createPortal(<Wardrobe initial={myEl} onSave={saveMyEl} onRemove={removeMyEl} onClose={() => setWardrobe(false)} />, document.body)}
     </div>
   );
 }

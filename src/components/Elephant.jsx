@@ -17,7 +17,15 @@ const TONES = {
   orange: ['#ec5a22', '#c64512', '#f47b47', '#f9b38f'],
   berry: ['#d8394f', '#b2283d', '#e65f72', '#f6a6c1'],
   brick: ['#c9402e', '#a3301f', '#da5f4b', '#efa49a'],
+  // цвета для «своего слоника» в снегопаде
+  sky: ['#4f8fe0', '#3670bd', '#77abee', '#bcd7fa'],
+  mint: ['#35b59a', '#23917a', '#5fcdb5', '#b4ecdf'],
+  violet: ['#8e63d6', '#6f47b5', '#a985e6', '#d9c8f7'],
+  gold: ['#e8a72f', '#c4861a', '#f2c05a', '#f9e0a8'],
+  gray: ['#8a94a6', '#6b7486', '#a6aebd', '#d7dce5'],
 };
+/** Основной цвет каждого оттенка — для образцов в примерочной. */
+export const TONE_COLORS = Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v[0]]));
 export const toneStyle = (tone = 'red') => {
   const [body, dark, light, ear] = TONES[tone] || TONES.red;
   return { '--ep-body': body, '--ep-dark': dark, '--ep-light': light, '--ep-ear': ear };
