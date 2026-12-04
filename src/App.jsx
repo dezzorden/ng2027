@@ -27,32 +27,16 @@ export default function App() {
     return () => window.removeEventListener('open-fair', open);
   }, []);
 
-  if (route === FAIR_PATH) {
-    return (
-      <div className="app on-fair">
-        <Fair onClose={goBack} />
-        {/* Плеер вне страниц — музыка не прерывается при переходах */}
-        <MusicPlayer />
-        <Toasts />
-      </div>
-    );
-  }
-
-  if (route === SNOWFALL_PATH) {
-    return (
-      <div className="app on-fair">
-        <Snowfall onClose={goBack} />
-        <MusicPlayer />
-        <Toasts />
-      </div>
-    );
-  }
-
   let page;
+  const fullscreen = route === FAIR_PATH || route === SNOWFALL_PATH;
   const colorMatch = route.match(/^\/color\/(.+)$/);
   const galleryMatch = route.match(/^\/gallery(?:\/(\w+))?$/);
   const snowMatch = route.match(/^\/snowflake(?:\/(.+))?$/);
-  if (colorMatch) {
+  if (route === FAIR_PATH) {
+    page = <Fair onClose={goBack} />;
+  } else if (route === SNOWFALL_PATH) {
+    page = <Snowfall onClose={goBack} />;
+  } else if (colorMatch) {
     const id = decodeURIComponent(colorMatch[1]);
     page = <ColorPage key={id} pageId={id} />;
   } else if (galleryMatch) {
@@ -66,16 +50,23 @@ export default function App() {
     page = <HomePage />;
   }
 
+  // Одна разметка на все страницы: плеер всегда на одном месте и не пересоздаётся,
+  // поэтому музыка не прерывается при переходах (в том числе на ярмарку и в снегопад).
   return (
-    <div className="app">
-      <Snow />
-      <FairMini />
-      <Header route={route} />
-      <main className="main">{page}</main>
-      {/* Плеер вне страниц — музыка не прерывается при переходах */}
+    <div className={`app${fullscreen ? ' on-fair' : ''}`}>
+      {fullscreen ? (
+        page
+      ) : (
+        <>
+          <Snow />
+          <FairMini />
+          <Header route={route} />
+          <main className="main">{page}</main>
+        </>
+      )}
       <MusicPlayer />
       <Toasts />
-      <Fireworks />
+      {!fullscreen && <Fireworks />}
     </div>
   );
 }
