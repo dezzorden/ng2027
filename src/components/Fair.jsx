@@ -280,6 +280,22 @@ const WISHES = [
   'Пусть мечты сбываются! 🌟',
 ];
 
+/** Ноты над слоником — видны и плывут вверх, только пока играет музыка (CSS). */
+function DanceNotes() {
+  return (
+    <g className="dance-notes" aria-hidden>
+      {['♪', '♫', '♪'].map((n, k) => (
+        <text key={k} x={-40 + k * 40} y="-190" fontSize="34" fill={['#ffd23f', '#ff8fab', '#7de2ff'][k]} style={{ animationDelay: `${k * 0.6}s` }}>
+          {n}
+        </text>
+      ))}
+    </g>
+  );
+}
+
+const DANCE_ASK = ['Включи музыку — потанцуем! 🎵', 'Эх, сейчас бы музыку… 🎶', 'Нажми ▶ внизу — и я спляшу! 💃'];
+const DANCE_YES = ['Отличная музыка! 💃', 'Танцуем! 🎶', 'Ещё, ещё! 🕺'];
+
 const BASKET_KEY = 'fair-basket';
 const DECOR_KEY = 'fair-tree-decor';
 const MAX_DECOR = 40;
@@ -322,7 +338,8 @@ export default function Fair({ onClose }) {
   const [basket, setBasket] = useState(() => load(BASKET_KEY, {}));
   const [selected, setSelected] = useState(null); // выбранная в корзинке покупка
   const [decor, setDecor] = useState(() => load(DECOR_KEY, [])); // игрушки на ёлке
-  const [fed, setFed] = useState(null); // { key, id, text } — кого угостили
+  const [fed, setFed] = useState(null); // { key, id, text, ask } — кого угостили (ask — просится танцевать)
+  const askN = useRef(-1);
   const [note, setNote] = useState(null); // подсказка над корзинкой
   const [menu, setMenu] = useState(null); // позиция меню игр у луны
   const [wish, setWish] = useState(null); // { id, text }
@@ -463,6 +480,23 @@ export default function Fair({ onClose }) {
   };
 
   // клик по небу — ракета туда; 4 клика за 1,5 с — большой финал
+  // нажали на стоящего слоника: без музыки — просится танцевать и подсвечивает плеер, с музыкой — радуется
+  const askDance = (key) => {
+    const playing = Boolean(document.querySelector('.player.is-playing'));
+    const list = playing ? DANCE_YES : DANCE_ASK;
+    const id = ++nextId.current;
+    askN.current = (askN.current + 1) % list.length;
+    setFed({ key, id, text: list[askN.current], ask: !playing });
+    later(() => setFed((f) => (f?.id === id ? null : f)), 2400);
+    if (!playing) {
+      const player = document.querySelector('.player');
+      player?.classList.remove('wants-music');
+      void player?.offsetWidth; // перезапуск подсветки при повторном нажатии
+      player?.classList.add('wants-music');
+      later(() => player?.classList.remove('wants-music'), 2600);
+    }
+  };
+
   const onSky = (e) => {
     if (menu && !e.target.closest('[data-moon]')) {
       setMenu(null);
@@ -477,6 +511,8 @@ export default function Fair({ onClose }) {
       tir.miss(x, y);
       return;
     }
+    const stand = !game && e.target.closest('[data-drop^="el-"]');
+    if (stand) return askDance(stand.getAttribute('data-drop'));
     if (e.target.closest('[data-act]')) return;
     const [, y] = toScene(e.clientX, e.clientY);
     if (y > 460) return;
@@ -551,20 +587,26 @@ export default function Fair({ onClose }) {
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
             <Rink fed={fed?.key.startsWith('sk-') ? { i: Number(fed.key.slice(3)), id: fed.id, text: fed.text } : null} />
           </svg>
-          <svg className="fair-layer" viewBox="0 0 1200 700">
+          <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
             {BUYERS.map((b, i) => (
               <g key={i} transform={`translate(${b.x} 676) scale(.56)`} data-drop={`el-${i}`}>
-                <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` ? 'fed-jump' : undefined}>
-                  <g transform="translate(-95 -176)">
-                    <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
+                <DanceNotes />
+                <g className={`fair-dance d${i}`}>
+                  <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
+                    <g transform="translate(-95 -176)">
+                      <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
+                    </g>
                   </g>
                 </g>
               </g>
             ))}
             <g transform="translate(90 676) scale(.6)" data-drop="el-g">
-              <g key={fed?.key === 'el-g' ? fed.id : 0} className={fed?.key === 'el-g' ? 'fed-jump' : undefined}>
-                <g transform="translate(-95 -176)">
-                  <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+              <DanceNotes />
+              <g className="fair-dance d3">
+                <g key={fed?.key === 'el-g' ? fed.id : 0} className={fed?.key === 'el-g' ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
+                  <g transform="translate(-95 -176)">
+                    <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+                  </g>
                 </g>
               </g>
             </g>

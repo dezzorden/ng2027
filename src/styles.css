@@ -1019,7 +1019,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 /* ---------- волшебный курсор: ярмарка — золотая палочка, снегопад — снежинка ---------- */
 .fair { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M11 11L29 29' stroke='%232b1712' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M11 11L29 29' stroke='%238a5a2b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 24L29 29' stroke='%23f4c95d' stroke-width='3' stroke-linecap='round'/%3E%3Cpolygon points='8.0%2C1.2 9.9%2C5.4 14.5%2C5.9 11.0%2C9.0 12.0%2C13.5 8.0%2C11.2 4.0%2C13.5 5.0%2C9.0 1.5%2C5.9 6.1%2C5.4' fill='%23ffd23f' stroke='%238a5a00' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M25 5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z' fill='%23fff'/%3E%3Ccircle cx='17' cy='3' r='1.3' fill='%237de2ff'/%3E%3C/svg%3E") 8 8, auto; }
-.fair :is(button, a, [data-act], [role='button'], [role='radio'], .tree-star-btn, .fair-moon, .train, .elephant-btn) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='8' cy='8' r='8' fill='rgba%28255%2C226%2C110%2C.45%29'/%3E%3Cpath d='M11 11L29 29' stroke='%232b1712' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M11 11L29 29' stroke='%238a5a2b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 24L29 29' stroke='%23f4c95d' stroke-width='3' stroke-linecap='round'/%3E%3Cpolygon points='8.0%2C0.5 9.9%2C5.4 15.1%2C5.7 11.0%2C9.0 12.4%2C14.1 8.0%2C11.2 3.6%2C14.1 5.0%2C9.0 0.9%2C5.7 6.1%2C5.4' fill='%23ffd23f' stroke='%238a5a00' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M25 5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z' fill='%23ff8fab'/%3E%3Ccircle cx='17' cy='3' r='1.3' fill='%237de2ff'/%3E%3C/svg%3E") 8 8, pointer; }
+.fair :is(button, a, [data-act], [role='button'], [role='radio'], .tree-star-btn, .fair-moon, .train, .elephant-btn, [data-drop^='el-']) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='8' cy='8' r='8' fill='rgba%28255%2C226%2C110%2C.45%29'/%3E%3Cpath d='M11 11L29 29' stroke='%232b1712' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M11 11L29 29' stroke='%238a5a2b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 24L29 29' stroke='%23f4c95d' stroke-width='3' stroke-linecap='round'/%3E%3Cpolygon points='8.0%2C0.5 9.9%2C5.4 15.1%2C5.7 11.0%2C9.0 12.4%2C14.1 8.0%2C11.2 3.6%2C14.1 5.0%2C9.0 0.9%2C5.7 6.1%2C5.4' fill='%23ffd23f' stroke='%238a5a00' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M25 5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z' fill='%23ff8fab'/%3E%3Ccircle cx='17' cy='3' r='1.3' fill='%237de2ff'/%3E%3C/svg%3E") 8 8, pointer; }
 .sfall { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%231d4f8a' stroke-width='3.6' stroke-linecap='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke='%23e6f4ff' stroke-width='1.8' stroke-linecap='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fff' stroke='%231d4f8a' stroke-width='1'/%3E%3C/svg%3E") 16 16, auto; }
 .sfall :is(button, a, [role='button'], [role='radio'], .sf-hit, .sf-gift, .sf-dancer svg *) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='rgba%28150%2C215%2C255%2C.35%29'/%3E%3Cg fill='none' stroke='%231d4f8a' stroke-width='3.6' stroke-linecap='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V5M16 8l-3-3M16 8l3-3M16 12l-2.5-2M16 12l2.5-2'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2' fill='%23fff' stroke='%231d4f8a' stroke-width='1'/%3E%3C/svg%3E") 16 16, pointer; }
 .fair.holding [data-drop] { cursor: copy; }
@@ -1107,3 +1107,43 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .fw-walker.fw-fed svg, .fw-thrower.fw-fed svg { animation: fw-cheer .3s ease-in-out 8 alternate; }
 .fw-thrower.fw-fed { animation-play-state: paused; }
 @keyframes fw-cheer { from { translate: 0 0; } to { translate: 0 -16%; } }
+
+/* стоящие слоники ярмарки танцуют, пока играет музыка (плеер ставит себе .is-playing) */
+.fair-dance { transform-box: fill-box; transform-origin: 50% 100%; }
+.dance-notes { display: none; }
+body:has(.player.is-playing) .fair-dance.d0 { animation: dance-sway 1s ease-in-out infinite alternate; }
+body:has(.player.is-playing) .fair-dance.d1 { animation: dance-hop .5s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
+body:has(.player.is-playing) .fair-dance.d2 { animation: dance-turn 2s ease-in-out infinite; }
+body:has(.player.is-playing) .fair-dance.d3 { animation: dance-wiggle 1s ease-in-out infinite; }
+body:has(.player.is-playing) .dance-notes { display: inline; }
+.dance-notes text { opacity: 0; transform-box: fill-box; transform-origin: center; animation: dance-note 1.8s ease-out infinite; font-family: system-ui, sans-serif; }
+@keyframes dance-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes dance-hop { from { transform: translateY(0) scale(1.04, .96); } to { transform: translateY(-14%) scale(.97, 1.03); } }
+@keyframes dance-turn {
+  0%, 100% { transform: scaleX(1); }
+  15% { transform: translateY(-8%) scaleX(1); }
+  30%, 45% { transform: scaleX(-1); }
+  65% { transform: translateY(-8%) scaleX(-1); }
+  80% { transform: scaleX(1); }
+}
+@keyframes dance-wiggle {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-6%) rotate(-7deg); }
+  50% { transform: translateY(-7%); }
+  75% { transform: translateX(6%) rotate(7deg); }
+}
+@keyframes dance-note {
+  0% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(14px, -70px) scale(1.1) rotate(12deg); }
+}
+@media (prefers-reduced-motion: reduce) { body:has(.player.is-playing) .fair-dance { animation: none; } .dance-notes text { animation: none; } }
+
+/* нажали на стоящего слоника без музыки: притоптывает и подсвечивает плеер */
+.ask-dance { transform-box: fill-box; transform-origin: 50% 100%; animation: ask-dance .6s ease-in-out 3; }
+@keyframes ask-dance { 25% { transform: rotate(-6deg) translateY(-3%); } 50% { transform: none; } 75% { transform: rotate(6deg) translateY(-3%); } }
+.player.wants-music { animation: wants-music .65s ease-in-out 4; }
+.player.wants-music .play-btn { animation: wants-music-btn .65s ease-in-out 4; }
+@keyframes wants-music { 50% { box-shadow: 0 0 0 4px rgba(244, 201, 93, .9), 0 0 28px 6px rgba(244, 201, 93, .7); } }
+@keyframes wants-music-btn { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .ask-dance, .player.wants-music, .player.wants-music .play-btn { animation: none; } .player.wants-music { box-shadow: 0 0 0 4px rgba(244, 201, 93, .9); } }
