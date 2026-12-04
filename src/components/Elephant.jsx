@@ -379,10 +379,14 @@ export function ElephantHead({ hat, scarf = '#6c4bd1', flip = false, look = {} }
       ) : (
         <>
           <ellipse cx="4" cy="-3" rx="2.4" ry="3.2" fill={INK} />
+          <circle cx="4.8" cy="-4.2" r=".9" fill="#fff" />
           {eyes === 'wink' ? (
             <path d="M10 -3.5 q2 -3.5 4 0" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
           ) : (
-            <ellipse cx="12" cy="-4" rx="1.9" ry="2.9" fill={INK} />
+            <>
+              <ellipse cx="12" cy="-4" rx="1.9" ry="2.9" fill={INK} />
+              <circle cx="12.6" cy="-5.1" r=".75" fill="#fff" />
+            </>
           )}
         </>
       )}
