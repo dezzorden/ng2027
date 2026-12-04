@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ElephantArt, LOOKS } from './Elephant.jsx';
+import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 
 // Жизнь на ярмарке без кликов: каток, Дед Мороз-слоник, новогодний отсчёт; плюс конфетти для кликов.
 
@@ -49,6 +49,58 @@ const SKATERS = [
   { scarf: '#8bc34a', look: LOOKS[4], speed: 0.55, phase: 4.2 },
 ];
 const FALL_EVERY = 11000; // раз в 11 с первый слоник падает
+const SKATE_SCALE = 0.6;
+const STRIDE = 4.2; // рад/с — шаг толчка ногой
+
+/** Конёк на ноге: ботинок, шнуровка и лезвие с загнутым носком. Ступня — в (x, 0). */
+function Skate({ x }) {
+  return (
+    <g>
+      <path d={`M${x - 7} -9h11q6 0 6 6v3h-17z`} fill="#f4f6fb" stroke="#9aa8b8" strokeWidth="1" />
+      <path d={`M${x - 3} -7l4 2M${x - 3} -4l4 2`} stroke="#e63946" strokeWidth="1.2" strokeLinecap="round" />
+      <path d={`M${x - 4} 0v3M${x + 7} 0v3`} stroke="#7d8a99" strokeWidth="1.6" />
+      <path d={`M${x - 10} 3.5H${x + 12}q4 0 3.5 -4`} fill="none" stroke="#c9d3de" strokeWidth="2.2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+/**
+ * Слоник на коньках, смотрит вправо, коньки — в (0, 0). Ноги, руки и наклон корпуса
+ * двигает Rink через ref (setAttribute) — без перерисовки React.
+ */
+function Skater({ sk, setPart }) {
+  const arm = (k) => (
+    <g ref={setPart(`arm${k}`)}>
+      <path d="M0 0Q3 10 1 19" fill="none" stroke="#2b1712" strokeWidth="9.5" strokeLinecap="round" />
+      <path d="M0 0Q3 10 1 19" fill="none" style={{ stroke: 'var(--ep-body)' }} strokeWidth="6.5" strokeLinecap="round" />
+    </g>
+  );
+  const leg = (k) => (
+    <g ref={setPart(`leg${k}`)}>
+      <rect x="-6" y="-28" width="12" height="22" rx="5" style={{ fill: k ? 'var(--ep-dark)' : 'var(--ep-body)' }} />
+      <Skate x={0} />
+    </g>
+  );
+  return (
+    <g style={toneStyle(sk.look.tone)}>
+      {leg(1)}
+      <g ref={setPart('body')}>
+        <g transform="translate(-6 -50)">{arm(1)}</g>
+        <ellipse cx="0" cy="-41" rx="17" ry="18" style={{ fill: 'var(--ep-body)' }} />
+        <ellipse cx="4" cy="-38" rx="9" ry="11" style={{ fill: 'var(--ep-light)' }} opacity=".8" />
+        <path d="M-15 -36q-8 3 -7 12" fill="none" style={{ stroke: 'var(--ep-dark)' }} strokeWidth="3" strokeLinecap="round" />
+        <g ref={setPart('head')}>
+          <g transform="translate(2 -69) scale(1.05)">
+            <ElephantHead scarf={sk.scarf} look={sk.look} />
+          </g>
+        </g>
+        <path ref={setPart('scarf')} d="M-8 -55q-10 2 -20 -2l-1 6q10 4 20 1z" fill={sk.scarf} />
+        <g transform="translate(6 -50)">{arm(0)}</g>
+      </g>
+      {leg(0)}
+    </g>
+  );
+}
 
 /** Падение по фазам (секунды цикла): едет → падает → лежит → встаёт → отряхивается. */
 function fallPose(p) {
@@ -66,6 +118,8 @@ function fallPose(p) {
 export function Rink() {
   const boxRef = useRef(null);
   const skRefs = useRef([]);
+  const parts = useRef([]);
+  const setPart = (i) => (key) => (el) => ((parts.current[i] ??= {})[key] = el);
   const fxRef = useRef(null);
   const sim = useRef({ last: 0, angle0: SKATERS[0].phase, order: '', kind: '' });
   const [fx, setFx] = useState({ kind: '', flip: false }); // 💫 или снежные брызги у упавшего
@@ -87,7 +141,26 @@ export function Rink() {
       const flip = Math.sin(a) < 0; // едут против часовой: внизу — вправо, вверху — влево
       const x = RINK.cx + Math.cos(a) * (RINK.rx - 40 - (i === 0 ? inner * 42 : 0)) + p.dx;
       const y = RINK.cy + Math.sin(a) * (RINK.ry - 10 - (i === 0 ? inner * 9 : 0)) + 4;
-      skRefs.current[i]?.setAttribute('transform', `translate(${x} ${y}) rotate(${p.rot * (flip ? -1 : 1)}) scale(${flip ? -0.3 : 0.3} 0.3)`);
+      // толчок: нога уходит назад и чуть вверх, другая скользит; руки машут навстречу ногам
+      const moving = i !== 0 || pose.moving;
+      const ph = (t / 1000) * STRIDE + i * 1.7;
+      const push = [Math.max(0, Math.sin(ph)), Math.max(0, -Math.sin(ph))];
+      const bob = moving ? Math.abs(Math.sin(ph)) * 1.6 : 0;
+      skRefs.current[i]?.setAttribute('transform', `translate(${x} ${y - bob * SKATE_SCALE}) rotate(${p.rot * (flip ? -1 : 1)}) scale(${flip ? -SKATE_SCALE : SKATE_SCALE} ${SKATE_SCALE})`);
+      const el = parts.current[i];
+      if (el?.body) {
+        const falling = !moving;
+        [0, 1].forEach((k) => {
+          const r = moving ? push[k] * 48 - 4 : k ? -10 : 14;
+          el[`leg${k}`].setAttribute('transform', `translate(0 ${moving ? -push[k] * 3 : 0}) rotate(${r.toFixed(1)} 0 -26)`);
+          const a = falling ? (k ? -150 : -120) : Math.sin(ph + (k ? Math.PI : 0)) * 48 + (k ? 10 : -10);
+          el[`arm${k}`].setAttribute('transform', `rotate(${a.toFixed(1)})`);
+        });
+        const lean = moving ? 12 + Math.sin(ph * 2) * 2 : -6;
+        el.body.setAttribute('transform', `rotate(${lean.toFixed(1)} 0 -26)`);
+        el.head.setAttribute('transform', `rotate(${(moving ? -6 + Math.sin(ph) * 3 : 0).toFixed(1)} 0 -58)`);
+        el.scarf.setAttribute('transform', `rotate(${(Math.sin(t / 90 + i) * 9).toFixed(1)} -8 -53)`);
+      }
       return { i, x, y, flip };
     });
     // кто ниже на льду — тот ближе к нам: переставляем порядок, только когда он меняется
@@ -114,17 +187,17 @@ export function Rink() {
       <g ref={boxRef}>
         {SKATERS.map((sk, i) => (
           <g key={i} ref={(el) => (skRefs.current[i] = el)}>
-            <FellaArt scarf={sk.scarf} look={sk.look} hold="none" waving={false}>
-              {/* коньки */}
-              <path d="M-46 4h40M10 4h40" stroke="#dfe6ee" strokeWidth="5" strokeLinecap="round" />
-            </FellaArt>
+            <Skater sk={sk} setPart={setPart(i)} />
           </g>
         ))}
       </g>
       <g ref={fxRef}>
         {fx.kind === 'dazed' && (
-          <g className="dizzy" transform={`translate(${fx.flip ? 26 : -26} -22)`}>
-            <text fontSize="12" textAnchor="middle">💫</text>
+          // позиция — на внешней группе: CSS-покачивание .dizzy заменяет transform своей группы
+          <g transform={`translate(${fx.flip ? 44 : -44} -16)`}>
+            <g className="dizzy">
+              <text fontSize="12" textAnchor="middle">💫</text>
+            </g>
           </g>
         )}
         {fx.kind === 'shake' && [-14, 0, 14].map((dx) => <circle key={dx} className="snow-puff" cx={dx} cy={-6} r="4" />)}
