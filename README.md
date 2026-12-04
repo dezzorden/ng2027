@@ -37,6 +37,8 @@ npm start         # собрать сайт и запустить сервер �
 | `PORT`      | `3000`       | порт |
 | `DATA_DIR`  | `./data`     | папка с работами, картинками и музыкой |
 | `ADMIN_KEY` | —            | другой ключ администратора; если не задан, действует постоянный ключ |
+| `CORS_ORIGIN` | —          | сайты с другого адреса (GitHub Pages), которым открыт API, через запятую |
+| `TRUST_PROXY` | —          | `1` за nginx/Caddy: IP посетителя для ограничения частоты — из `X-Forwarded-For` |
 
 **Данные** лежат в `data/` обычными файлами (`gallery/`, `pages/`, `tracks/`) — для резервной
 копии достаточно скопировать эту папку. В git она не попадает.
@@ -47,6 +49,81 @@ npm start         # собрать сайт и запустить сервер �
 Ключ постоянный и одинаковый на любом сервере. В коде хранится только его отпечаток SHA-256
 (`DEFAULT_ADMIN_KEY_SHA256` в `server/server.js`), сам ключ в репозитории не лежит.
 Сменить ключ: `printf %s 'новый-ключ' | shasum -a 256` и вставить результат в эту константу.
+
+## Сайт на GitHub Pages + свой сервер
+
+Сайт (страницы, картинки, встроенная музыка) раздаёт GitHub Pages, а общие данные — галерею,
+загруженные картинки и треки — хранит сервер `server/server.js` на вашей машине.
+
+### 1. Сервер
+
+Нужны Node.js 22+ и доменное имя, которое указывает на сервер (A-запись). GitHub Pages открыт по
+HTTPS, поэтому и API должен быть по HTTPS — иначе браузер заблокирует запросы.
+
+```bash
+sudo git clone -b server https://github.com/dezzorden/ng2027.git /opt/ng
+cd /opt/ng && sudo npm ci && sudo npm run build
+sudo mkdir -p /var/lib/ng
+```
+
+Служба `/etc/systemd/system/ng.service`:
+
+```ini
+[Unit]
+Description=Новогодняя раскраска — API
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/ng
+ExecStart=/usr/bin/node server/server.js
+Environment=PORT=3000
+Environment=DATA_DIR=/var/lib/ng
+Environment=CORS_ORIGIN=https://dezzorden.github.io
+Environment=TRUST_PROXY=1
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now ng
+```
+
+`CORS_ORIGIN` — адрес сайта на Pages **без пути** (не `.../ng2027/`). Можно перечислить
+несколько через запятую.
+
+HTTPS проще всего через [Caddy](https://caddyserver.com/docs/install) — сертификат он получит сам.
+`/etc/caddy/Caddyfile`:
+
+```
+api.example.ru {
+    reverse_proxy localhost:3000
+}
+```
+
+```bash
+sudo systemctl reload caddy
+curl https://api.example.ru/api/gallery   # должен ответить [] или списком работ
+```
+
+Если вместо Caddy nginx — добавьте `client_max_body_size 32m;` (треки до 30 МБ).
+
+### 2. GitHub Pages
+
+1. Settings → Pages → Source: **GitHub Actions**.
+2. Settings → Secrets and variables → Actions → вкладка **Variables** → New repository variable:
+   `API_URL` = `https://api.example.ru`.
+3. Влить ветку `server` в `main` и запушить — workflow соберёт сайт с этим адресом:
+   ```bash
+   git checkout main && git merge --ff-only server && git push origin main
+   ```
+
+### Обновления
+
+- Сайт: пуш в `main` (или Actions → Deploy to GitHub Pages → Run workflow).
+- Сервер: `cd /opt/ng && sudo git pull && sudo npm ci && sudo systemctl restart ng`.
+- Резервная копия данных — папка `/var/lib/ng`.
 
 ## Разработка
 

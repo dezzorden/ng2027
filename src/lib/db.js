@@ -5,7 +5,13 @@
 //             удалять — автор из своего браузера или админ)
 //   tracks  — загруженная музыка (только админ)
 
-const API = 'api';
+// Адрес сервера. Пусто — сайт и API на одном сервере (npm start).
+// Для сайта на GitHub Pages адрес задаётся при сборке: VITE_API_URL=https://api.example.ru
+const SERVER = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const API = SERVER ? `${SERVER}/api` : 'api';
+
+/** Ссылка на файл с сервера (музыка): относительный адрес — от сервера, а не от сайта. */
+export const serverUrl = (url) => (SERVER && !/^[a-z]+:/i.test(url) ? `${SERVER}/${url.replace(/^\/+/, '')}` : url);
 const ADMIN_STORAGE = 'admin-key';
 
 // ---------- ключ администратора (хранится только в этом браузере) ----------

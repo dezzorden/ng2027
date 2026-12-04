@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { JingleSynth } from '../lib/jingleSynth.js';
-import { tracksDb } from '../lib/db.js';
+import { serverUrl, tracksDb } from '../lib/db.js';
 import MUSIC from '../config/music.js';
 
 const SYNTH_TRACK = { id: 'synth-jingle', title: 'Jingle Bells', note: 'встроенная мелодия', type: 'synth' };
@@ -47,7 +47,7 @@ export default function MusicPlayer() {
     const load = async () => {
       try {
         const list = await tracksDb.all();
-        setUserTracks(list.map((t) => ({ id: t.id, title: t.title, type: 'file', url: t.url })));
+        setUserTracks(list.map((t) => ({ id: t.id, title: t.title, type: 'file', url: serverUrl(t.url) })));
       } catch (e) {
         console.error(e);
       }

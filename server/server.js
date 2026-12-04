@@ -4,6 +4,9 @@
 //   PORT       — порт (по умолчанию 3000)
 //   DATA_DIR   — папка с данными (по умолчанию ./data)
 //   ADMIN_KEY  — ключ администратора; если не задан, действует постоянный ключ (его SHA-256 — ниже в коде)
+//   CORS_ORIGIN — сайты, которым можно обращаться к API с другого адреса, через запятую
+//                 (например https://user.github.io — для сайта на GitHub Pages)
+//   TRUST_PROXY — 1, если сервер стоит за nginx/Caddy: IP посетителя берётся из X-Forwarded-For
 //
 // Хранилища:
 //   gallery — работы посетителей (раскраски и снежинки): добавлять может любой,
@@ -20,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3000;
+const CORS_ORIGINS = String(process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const DIST_DIR = path.join(ROOT, 'dist');
 
@@ -127,7 +132,8 @@ function cleanGalleryItem(body) {
 
 const hits = new Map();
 function rateLimited(req) {
-  const ip = req.socket.remoteAddress || '?';
+  const fwd = TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = fwd || req.socket.remoteAddress || '?';
   const now = Date.now();
   const recent = (hits.get(ip) || []).filter((t) => now - t < RATE.windowMs);
   recent.push(now);
@@ -296,6 +302,20 @@ http
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname.startsWith('/api/')) {
+        // сайт с другого адреса (GitHub Pages) — только из списка CORS_ORIGIN
+        const origin = String(req.headers.origin || '');
+        if (origin && CORS_ORIGINS.includes(origin)) {
+          res.setHeader('Access-Control-Allow-Origin', origin);
+          res.setHeader('Vary', 'Origin');
+          if (req.method === 'OPTIONS') {
+            res.writeHead(204, {
+              'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
+              'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-Owner-Token, X-Title',
+              'Access-Control-Max-Age': '86400',
+            });
+            return res.end();
+          }
+        }
         return await api(req, res, url.pathname.slice(5).split('/').filter(Boolean));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Метод не поддерживается');
@@ -310,4 +330,5 @@ http
     console.log(`Данные: ${DATA_DIR}`);
     console.log(`Работ в галерее: ${mem.gallery.size}, картинок: ${mem.pages.size}, треков: ${mem.tracks.size}`);
     if (!process.env.ADMIN_KEY) console.log('Ключ администратора: постоянный (задан в коде отпечатком)');
+    if (CORS_ORIGINS.length) console.log(`API открыт для: ${CORS_ORIGINS.join(', ')}`);
   });

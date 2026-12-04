@@ -1,5 +1,6 @@
 # Сборка сайта и публикация на GitHub Pages при каждом пуше в main.
 # В настройках репозитория: Settings → Pages → Source: «GitHub Actions».
+# Работы, картинки и музыка хранятся на своём сервере (server/server.js), его адрес — переменная API_URL.
 name: Deploy to GitHub Pages
 
 on:
@@ -26,7 +27,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # адрес сервера с API: Settings → Secrets and variables → Actions → Variables → API_URL
       - run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
