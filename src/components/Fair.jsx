@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import { WebTechTree } from './WebTechTree.jsx';
+import MagicCursor from './MagicCursor.jsx';
 import Fireworks, { FIRE_AT } from './Fireworks.jsx';
 import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
 import { Confetti, Countdown, Rink, SantaWalk } from './FairLife.jsx';
@@ -486,6 +487,7 @@ export default function Fair({ onClose }) {
   return createPortal(
     <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
       <Fireworks loop area={0.3} className="fair-fireworks" />
+      <MagicCursor theme="fair" />
       <div className="fair-scene" onClick={onSky}>
         <div className="fair-stage">
           {/* слои сцены: неподвижные SVG + отдельные живые слои (колесо, каток, Дед Мороз), чтобы анимация не перерисовывала всю сцену */}

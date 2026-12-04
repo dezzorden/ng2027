@@ -7,6 +7,7 @@ import { svgToDataUrl } from '../lib/svg.js';
 import { celebrate } from '../lib/celebrate.js';
 import { boop, chime, jingle, melody, moonChime, pop } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
+import MagicCursor from './MagicCursor.jsx';
 import Fireworks from './Fireworks.jsx';
 import { Wardrobe, lookOf, readMine, saveMine } from './MyElephant.jsx';
 import { Forest, Hill, House, LetterForm, Mailbox, Sledder, Snowman, WishStars, addLetter, readLetters } from './SnowfallSides.jsx';
@@ -836,6 +837,7 @@ export default function Snowfall({ onClose }) {
       <Fireworks className="sfall-fireworks" />
       <FlakeLayer urls={urls} level={level} windRef={windRef} />
       <FxLayer fx={fx} />
+      <MagicCursor theme="snow" />
       <div className="sfall-head">
         <div>
           <h2>❄️ Мой снегопад</h2>
