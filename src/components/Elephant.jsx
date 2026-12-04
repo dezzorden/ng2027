@@ -1,7 +1,7 @@
 // Слоник-талисман (как на открытках WebTech): красный, с большими розовыми ушами, шарфом и хвостиком.
 // pose: 'paint' — красит картину на мольберте, 'cut' — вырезает снежинку, 'wave' — машет и держит подарок.
 // Нажатие на слоника показывает подсказку; при событии «celebrate» (сохранили работу) он прыгает от радости.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CELEBRATE } from '../lib/celebrate.js';
 
 // Цвета тела задаются CSS-переменными — у каждого слоника свой оттенок (см. TONES).
@@ -106,11 +106,13 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
       <rect x="54" y="136" width="20" height="36" rx="10" style={{ fill: BODY }} />
       <path d="M52 160 h24 v10 a5 5 0 0 1 -5 5 h-16 a5 5 0 0 1 -5 -5 z" fill={scarf} />
       <path d="M84 160 h22 v10 a5 5 0 0 1 -5 5 h-14 a5 5 0 0 1 -5 -5 z" fill={scarf} opacity=".8" />
+      {look.coat && <SantaCoat />}
       {/* ближнее ухо */}
       <ellipse cx="62" cy="68" rx="27" ry="31" style={{ fill: BODY }} transform="rotate(-12 62 68)" />
       <ellipse cx="63" cy="70" rx="19" ry="23" style={{ fill: EAR }} transform="rotate(-12 63 70)" />
       {/* голова */}
       <circle cx="96" cy="72" r="33" style={{ fill: BODY }} />
+      {look.coat && <SantaBeard />}
       {trunk}
       {/* лицо */}
       {eyes === 'happy' ? (
@@ -145,16 +147,66 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
         </g>
       )}
       <path d="M103 88 q7 7 14 -1" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
-      {/* шарф */}
-      <path d="M66 98 q30 14 58 -2 l2 10 q-32 16 -62 2 z" fill={scarf} />
-      <path d="M72 104 l-8 28 l10 2 l8 -26 z" fill={scarf} />
-      {look.stripes !== false && (
-        <path d="M66 129 l10 2 M68 124 l9 2 M84 104 l-2 10 M100 106 l-1 10" stroke="rgba(255,255,255,.55)" strokeWidth="1.6" />
+      {look.coat ? (
+        <>
+          {/* усы под хоботом */}
+          <path d="M104 92 q7 -9 15 -3 q8 -6 15 3 q-8 6 -15 0 q-7 6 -15 0z" fill="#fff" stroke="#dde6f2" strokeWidth="1" />
+        </>
+      ) : (
+        <>
+          {/* шарф */}
+          <path d="M66 98 q30 14 58 -2 l2 10 q-32 16 -62 2 z" fill={scarf} />
+          <path d="M72 104 l-8 28 l10 2 l8 -26 z" fill={scarf} />
+          {look.stripes !== false && (
+            <path d="M66 129 l10 2 M68 124 l9 2 M84 104 l-2 10 M100 106 l-1 10" stroke="rgba(255,255,255,.55)" strokeWidth="1.6" />
+          )}
+        </>
       )}
       <Hat kind={hatKind} color={look.hatColor} />
       {children}
-      {frontArm}
+      {/* у Деда Мороза лапки — в рукавах шубы */}
+      {look.coat ? <g style={{ '--ep-body': COAT, '--ep-dark': COAT_DARK }}>{frontArm}</g> : frontArm}
     </>
+  );
+}
+
+const COAT = '#b3122b';
+const COAT_DARK = '#7d0c1f';
+const FUR = '#fff';
+
+/** Шуба Деда Мороза поверх тела: красная, с меховой опушкой по низу и спереди, пояс с пряжкой. */
+function SantaCoat() {
+  return (
+    <g>
+      <path d="M42 104 Q36 136 34 154 Q78 166 122 154 Q118 128 112 102 Q78 90 42 104Z" fill={COAT} />
+      <path d="M46 112 Q42 136 40 150 Q52 154 60 155 Q56 132 58 108Z" fill={COAT_DARK} opacity=".35" />
+      {/* опушка по низу */}
+      <path d="M32 151 Q78 165 124 151 Q127 158 124 163 Q78 176 31 162 Q29 156 32 151Z" fill={FUR} />
+      {/* опушка спереди */}
+      <path d="M100 100 Q106 128 106 156 L96 158 Q96 128 91 101Z" fill={FUR} />
+      {/* пояс с золотой пряжкой */}
+      <path d="M38 128 Q78 138 118 126 L119 135 Q78 147 37 137Z" fill="#2b1712" />
+      <rect x="93" y="127" width="15" height="12" rx="2" fill="none" stroke="#f4c95d" strokeWidth="3" />
+      {/* меховой воротник */}
+      <path d="M64 96 q32 16 62 -2 q4 6 2 12 q-34 18 -66 2 q-2 -6 2 -12z" fill={FUR} />
+      {/* пушистые края опушки */}
+      <g fill={FUR}>
+        <circle cx="40" cy="158" r="4" /><circle cx="60" cy="164" r="4" /><circle cx="84" cy="167" r="4" /><circle cx="106" cy="164" r="4" /><circle cx="121" cy="157" r="4" />
+      </g>
+    </g>
+  );
+}
+
+/** Борода — под хоботом и ртом, пушистая. */
+function SantaBeard() {
+  return (
+    <g>
+      <path d="M80 84 Q76 112 94 124 Q110 134 126 118 Q136 102 130 84 Q120 98 106 96 Q92 98 80 84Z" fill={FUR} stroke="#dde6f2" strokeWidth="1.2" />
+      <g fill={FUR}>
+        <circle cx="84" cy="106" r="7" /><circle cx="92" cy="118" r="7" /><circle cx="106" cy="125" r="7" /><circle cx="120" cy="118" r="7" /><circle cx="128" cy="104" r="6" />
+      </g>
+      <path d="M96 108 q4 6 2 12 M110 110 q3 6 1 12 M120 104 q3 5 1 10" fill="none" stroke="#dde6f2" strokeWidth="1.4" strokeLinecap="round" />
+    </g>
   );
 }
 
@@ -395,6 +447,9 @@ const TIPS = {
 
 export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOKS[0], className = '' }) {
   const [tip, setTip] = useState(null);
+  // подсказке не хватает места сверху (её закрыла бы шапка сайта) — показываем её под слоником
+  const [below, setBelow] = useState(false);
+  const tipRef = useRef(null);
   const [cheer, setCheer] = useState(false);
   const tipIndex = useRef(Math.floor(Math.random() * TIPS[pose].length));
   const timers = useRef({});
@@ -415,7 +470,14 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (!tip || below || !tipRef.current) return;
+    const headerBottom = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0;
+    if (tipRef.current.getBoundingClientRect().top < headerBottom + 4) setBelow(true);
+  }, [tip, below]);
+
   const showTip = () => {
+    setBelow(false);
     const list = TIPS[pose];
     tipIndex.current = (tipIndex.current + 1) % list.length;
     setTip(list[tipIndex.current]);
@@ -424,7 +486,7 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
   };
 
   return (
-    <div className={`elephant elephant-${pose} ${cheer ? 'cheer' : ''} ${className}`}>
+    <div className={`elephant elephant-${pose} ${cheer ? 'cheer' : ''} ${tip ? 'has-tip' : ''} ${className}`}>
       <button type="button" className="elephant-btn" onClick={showTip} aria-label="Подсказка от слоника">
         <svg viewBox={POSE_VIEW[pose]} className="elephant-svg">
           {/* мягкая тень под ногами — вместо CSS drop-shadow, который пересчитывался на каждом кадре анимации */}
@@ -433,7 +495,7 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
         </svg>
       </button>
       {tip && (
-        <div className="elephant-tip" role="status" onClick={() => setTip(null)}>
+        <div ref={tipRef} className={`elephant-tip${below ? ' below' : ''}`} role="status" onClick={() => setTip(null)}>
           {tip}
         </div>
       )}

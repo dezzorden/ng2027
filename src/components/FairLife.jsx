@@ -134,7 +134,7 @@ export function Rink() {
 }
 
 /* ---------- Дед Мороз-слоник ---------- */
-const SANTA_LOOK = { tone: 'red', hat: 'santa', eyes: 'happy' };
+const SANTA_LOOK = { tone: 'red', hat: 'santa', eyes: 'happy', coat: true }; // шуба и борода
 const SANTA_SPEED = 95; // ед./с
 const SANTA_PAUSE = 1.8; // с у каждого слоника
 const SANTA_CYCLE = 38; // с

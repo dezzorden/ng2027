@@ -138,6 +138,22 @@ export function Aurora({ run }) {
 // ---------- сани Деда Мороза ----------
 
 const SANTA_LOOK = LOOKS[0];
+// искорки шлейфа: каждая улетает назад и вниз и гаснет; задержки раскиданы, чтобы шлейф был сплошным
+const MAGIC = Array.from({ length: 30 }, (_, i) => ({
+  ch: i % 3 ? '•' : '✦',
+  dx: -(80 + ((i * 53) % 170)),
+  dy: -12 + ((i * 29) % 70),
+  delay: -((i * 0.061) % 1.8),
+  size: i % 3 ? 8 + (i % 5) : 14 + (i % 7),
+}));
+// искорки из-под копыт оленей — короче и мельче
+const HOOVES = Array.from({ length: 10 }, (_, i) => ({
+  ch: i % 2 ? '•' : '✦',
+  dx: -(40 + ((i * 31) % 60)),
+  dy: 6 + ((i * 17) % 30),
+  delay: -((i * 0.11) % 1.1),
+  size: i % 2 ? 6 + (i % 3) : 10 + (i % 4),
+}));
 
 /** Сани пролетают по небу время от времени. Нажал — сбрасывают подарок (один за пролёт). */
 export function Sleigh({ onDrop }) {
@@ -158,6 +174,9 @@ export function Sleigh({ onDrop }) {
     }, rnd(30000, 55000));
   };
   if (!pass) return null;
+  // летим чуть ниже шапки страницы, чтобы текст не закрывал сани (шапка разной высоты на разных экранах)
+  const head = document.querySelector('.sfall-head > div')?.getBoundingClientRect().bottom || 0;
+  const top = Math.min(Math.max(head + 24, window.innerHeight * 0.12), window.innerHeight * 0.45);
   const click = (e) => {
     if (dropped) return;
     setDropped(true);
@@ -165,18 +184,39 @@ export function Sleigh({ onDrop }) {
     onDrop(r.left + r.width * 0.22, r.top + r.height * 0.55);
   };
   return (
-    <button type="button" key={pass} className="sf-sleigh" onClick={click} onAnimationEnd={(e) => e.target === e.currentTarget && end()} aria-label="Сани Деда Мороза">
+    <button type="button" key={pass} className="sf-sleigh" style={{ top }} onClick={click} onAnimationEnd={(e) => e.target === e.currentTarget && end()} aria-label="Сани Деда Мороза">
+      <span className="sf-sleigh-body">
+      {/* волшебство: золотое свечение под санями и шлейф звёздной пыли */}
+      <span className="sf-magic-glow" aria-hidden />
+      {[
+        ['sf-magic', MAGIC],
+        ['sf-magic sf-hooves', HOOVES],
+      ].map(([cls, parts]) => (
+        <span key={cls} className={cls} aria-hidden>
+          {parts.map((m, i) => (
+            <i key={i} style={{ '--dx': `${m.dx}px`, '--dy': `${m.dy}px`, animationDelay: `${m.delay}s`, fontSize: m.size }}>
+              {m.ch}
+            </i>
+          ))}
+        </span>
+      ))}
       <svg viewBox="0 0 260 90" aria-hidden>
         {/* упряжка */}
         <path d="M108 58 L170 52 M108 62 L212 54" stroke="#c9a227" strokeWidth="1.6" fill="none" />
+        {/* олени: место — в атрибуте внешней группы, галоп — CSS на внутренних (иначе анимация затирает место) */}
         {[168, 212].map((x, k) => (
-          <g key={x} transform={`translate(${x} ${k ? 40 : 44})`} className="sf-deer">
-            <path d="M0 6 q14 -6 28 0 q2 8 -2 12 h-24 q-4 -4 -2 -12z" fill="#9a6232" />
-            <path d="M4 16 l-3 14 M10 17 l1 13 M20 17 l-2 13 M25 16 l4 14" stroke="#6b4220" strokeWidth="3" strokeLinecap="round" />
-            <path d="M26 6 q4 -10 10 -12 q6 2 6 8 q-4 4 -10 4z" fill="#a86d38" />
-            <circle cx="41" cy="2" r="2.6" fill={k ? '#e63946' : '#2b1712'} />
-            <circle cx="34" cy="-2" r="1.2" fill="#2b1712" />
-            <path d="M32 -6 l-3 -9 l-4 -2 M29 -15 l3 -4 M36 -6 l2 -10 l4 -2" stroke="#6b4220" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <g key={x} transform={`translate(${x} ${k ? 40 : 44})`}>
+            <g className={`sf-deer${k ? ' sf-deer-2' : ''}`}>
+              <path className="sf-leg-b" d="M4 14 l-3 15 M10 15 l1 14" stroke="#6b4220" strokeWidth="3" strokeLinecap="round" />
+              <path className="sf-leg-f" d="M20 15 l-2 14 M25 14 l4 15" stroke="#6b4220" strokeWidth="3" strokeLinecap="round" />
+              <path d="M0 6 q14 -6 28 0 q2 8 -2 12 h-24 q-4 -4 -2 -12z" fill="#9a6232" />
+              <path d="M2 7 q-6 -2 -6 -6" stroke="#9a6232" strokeWidth="3" fill="none" strokeLinecap="round" />
+              <path d="M26 6 q4 -10 10 -12 q6 2 6 8 q-4 4 -10 4z" fill="#a86d38" />
+              <circle cx="41" cy="2" r="2.6" fill={k ? '#e63946' : '#2b1712'} />
+              {k > 0 && <circle cx="41" cy="2" r="6" fill="#ff6b6b" opacity=".35" />}
+              <circle cx="34" cy="-2" r="1.2" fill="#2b1712" />
+              <path d="M32 -6 l-3 -9 l-4 -2 M29 -15 l3 -4 M36 -6 l2 -10 l4 -2" stroke="#6b4220" strokeWidth="2" fill="none" strokeLinecap="round" />
+            </g>
           </g>
         ))}
         {/* сани */}
@@ -191,6 +231,7 @@ export function Sleigh({ onDrop }) {
           <ElephantHead scarf="#e63946" look={SANTA_LOOK} />
         </g>
       </svg>
+      </span>
     </button>
   );
 }
