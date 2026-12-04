@@ -1097,8 +1097,13 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .fair-snow, .fw-walker, .fw-ball-x, .fw-puff { display: none; }
   .fair-bulbs, .fair-glow, .fw-step svg, .fw-balloon, .fw-thrower { animation: none; }
 }
-/* прохожие не выходят за край сцены — иначе появляется горизонтальная прокрутка */
-.fair-people, .fair-glows { overflow: hidden; }
+/* сцена листается вбок только на вертикальном экране (там она шире экрана); на широком
+   прокрутка не нужна — прохожие и свет фонарей уходят за край экрана, а не обрезаются по краю сцены */
+.fair-scene { overflow: clip; }
+@media (max-aspect-ratio: 1/1) {
+  .fair-scene { overflow-x: auto; overflow-y: hidden; }
+  .fair-people, .fair-glows { overflow: hidden; }
+}
 /* покупку можно отдать прохожему и игрокам в снежки: нарисованные части ловят мышь */
 .fw-walker svg *, .fw-thrower svg * { pointer-events: visiblePainted; }
 .fair.holding .fw-walker, .fair.holding .fw-thrower { cursor: copy; }
@@ -1108,36 +1113,87 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .fw-thrower.fw-fed { animation-play-state: paused; }
 @keyframes fw-cheer { from { translate: 0 0; } to { translate: 0 -16%; } }
 
-/* стоящие слоники ярмарки танцуют, пока играет музыка (плеер ставит себе .is-playing) */
-.fair-dance { transform-box: fill-box; transform-origin: 50% 100%; }
-.dance-notes { display: none; }
-body:has(.player.is-playing) .fair-dance.d0 { animation: dance-sway 1s ease-in-out infinite alternate; }
-body:has(.player.is-playing) .fair-dance.d1 { animation: dance-hop .5s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
-body:has(.player.is-playing) .fair-dance.d2 { animation: dance-turn 2s ease-in-out infinite; }
-body:has(.player.is-playing) .fair-dance.d3 { animation: dance-wiggle 1s ease-in-out infinite; }
-body:has(.player.is-playing) .dance-notes { display: inline; }
+/* стоящие слоники ярмарки танцуют, пока играет музыка (плеер ставит себе .is-playing):
+   вместо рисунка .stand-art показывается танцор из частей .dance-art, части двигает CSS */
+.dance-art, .dance-notes { display: none; }
+body:has(.player.is-playing) .dance-art, body:has(.player.is-playing) .dance-notes { display: inline; }
+body:has(.player.is-playing) .stand-art { display: none; }
+.dz-rig, .dz-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.dz-head { transform-box: fill-box; transform-origin: 50% 85%; }
+.dz-armF, .dz-armB, .dz-legF, .dz-legB { transform-box: fill-box; transform-origin: 50% 8%; }
 .dance-notes text { opacity: 0; transform-box: fill-box; transform-origin: center; animation: dance-note 1.8s ease-out infinite; font-family: system-ui, sans-serif; }
-@keyframes dance-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
-@keyframes dance-hop { from { transform: translateY(0) scale(1.04, .96); } to { transform: translateY(-14%) scale(.97, 1.03); } }
-@keyframes dance-turn {
-  0%, 100% { transform: scaleX(1); }
-  15% { transform: translateY(-8%) scaleX(1); }
-  30%, 45% { transform: scaleX(-1); }
-  65% { transform: translateY(-8%) scaleX(-1); }
-  80% { transform: scaleX(1); }
-}
-@keyframes dance-wiggle {
-  0%, 100% { transform: translateX(0) rotate(0); }
-  25% { transform: translateX(-6%) rotate(-7deg); }
-  50% { transform: translateY(-7%); }
-  75% { transform: translateX(6%) rotate(7deg); }
-}
 @keyframes dance-note {
   0% { opacity: 0; transform: translate(0, 0) scale(.6); }
   20% { opacity: 1; }
   100% { opacity: 0; transform: translate(14px, -70px) scale(1.1) rotate(12deg); }
 }
-@media (prefers-reduced-motion: reduce) { body:has(.player.is-playing) .fair-dance { animation: none; } .dance-notes text { animation: none; } }
+/* общий такт — 0,5 с */
+.d0 .dz-rig, .d0 .dz-body, .d0 .dz-head, .d0 .dz-armF, .d0 .dz-armB, .d0 .dz-legF, .d0 .dz-legB,
+.d1 .dz-rig, .d1 .dz-armF, .d1 .dz-armB, .d1 .dz-legF, .d1 .dz-legB, .d1 .dz-head,
+.d2 .dz-rig, .d2 .dz-body, .d2 .dz-head, .d2 .dz-armF, .d2 .dz-armB, .d2 .dz-legF, .d2 .dz-legB,
+.d3 .dz-rig, .d3 .dz-head, .d3 .dz-armF, .d3 .dz-armB, .d3 .dz-legF, .d3 .dz-legB { animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+/* d0 — диско: качает бёдрами, по очереди тычет лапками в небо */
+.d0 .dz-rig { animation-name: dz-bounce; animation-duration: .5s; animation-direction: alternate; }
+.d0 .dz-body { animation-name: dz-sway; animation-duration: 1s; animation-direction: alternate; }
+.d0 .dz-head { animation-name: dz-nod; animation-duration: .5s; animation-direction: alternate; }
+.d0 .dz-armF { animation-name: dz-point-f; animation-duration: 1s; }
+.d0 .dz-armB { animation-name: dz-point-b; animation-duration: 1s; }
+.d0 .dz-legF { animation-name: dz-step-f; animation-duration: .5s; animation-direction: alternate; }
+.d0 .dz-legB { animation-name: dz-step-b; animation-duration: .5s; animation-direction: alternate; }
+/* d1 — прыжки: на взлёте руки вверх, ноги поджаты */
+.d1 .dz-rig { animation-name: dz-jump; animation-duration: .6s; }
+.d1 .dz-armF { animation-name: dz-up-f; animation-duration: .6s; }
+.d1 .dz-armB { animation-name: dz-up-b; animation-duration: .6s; }
+.d1 .dz-legF { animation-name: dz-tuck-f; animation-duration: .6s; }
+.d1 .dz-legB { animation-name: dz-tuck-b; animation-duration: .6s; }
+.d1 .dz-head { animation-name: dz-nod; animation-duration: .3s; animation-direction: alternate; }
+/* d2 — твист: присел, крутит корпусом, ножки по очереди */
+.d2 .dz-rig { animation-name: dz-crouch; animation-duration: .25s; animation-direction: alternate; }
+.d2 .dz-body { animation-name: dz-twist; animation-duration: .5s; animation-direction: alternate; }
+.d2 .dz-head { animation-name: dz-tilt; animation-duration: .5s; animation-direction: alternate-reverse; }
+.d2 .dz-armF { animation-name: dz-bent-f; animation-duration: .5s; animation-direction: alternate; }
+.d2 .dz-armB { animation-name: dz-bent-b; animation-duration: .5s; animation-direction: alternate; }
+.d2 .dz-legF { animation-name: dz-knee-f; animation-duration: .5s; animation-direction: alternate; }
+.d2 .dz-legB { animation-name: dz-knee-b; animation-duration: .5s; animation-direction: alternate; }
+/* d3 — приставной шаг, лапки машут над головой */
+.d3 .dz-rig { animation-name: dz-side; animation-duration: 2s; }
+.d3 .dz-head { animation-name: dz-tilt; animation-duration: 1s; animation-direction: alternate; }
+.d3 .dz-armF { animation-name: dz-wave-f; animation-duration: .5s; animation-direction: alternate; }
+.d3 .dz-armB { animation-name: dz-wave-b; animation-duration: .5s; animation-direction: alternate; }
+.d3 .dz-legF { animation-name: dz-step-f; animation-duration: .5s; animation-direction: alternate; }
+.d3 .dz-legB { animation-name: dz-step-b; animation-duration: .5s; animation-direction: alternate; }
+@keyframes dz-bounce { from { transform: translateY(0); } to { transform: translateY(-5%); } }
+@keyframes dz-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes dz-nod { from { transform: rotate(-7deg); } to { transform: rotate(6deg); } }
+@keyframes dz-tilt { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
+@keyframes dz-point-f { 0%, 100% { transform: rotate(-128deg); } 50% { transform: rotate(-20deg); } }
+@keyframes dz-point-b { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(135deg); } }
+@keyframes dz-step-f { from { transform: rotate(-14deg); } to { transform: rotate(6deg); } }
+@keyframes dz-step-b { from { transform: rotate(6deg); } to { transform: rotate(-14deg); } }
+@keyframes dz-jump {
+  0%, 100% { transform: translateY(0) scale(1.05, .93); }
+  45% { transform: translateY(-24%) scale(.97, 1.04); }
+  80% { transform: translateY(0) scale(1.04, .95); }
+}
+@keyframes dz-up-f { 0%, 100% { transform: rotate(-35deg); } 45% { transform: rotate(-140deg); } }
+@keyframes dz-up-b { 0%, 100% { transform: rotate(35deg); } 45% { transform: rotate(145deg); } }
+@keyframes dz-tuck-f { 0%, 100% { transform: none; } 45% { transform: rotate(-28deg); } }
+@keyframes dz-tuck-b { 0%, 100% { transform: none; } 45% { transform: rotate(28deg); } }
+@keyframes dz-crouch { from { transform: translateY(2%) scaleY(.96); } to { transform: translateY(0) scaleY(1); } }
+@keyframes dz-twist { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+@keyframes dz-bent-f { from { transform: rotate(-110deg); } to { transform: rotate(-60deg); } }
+@keyframes dz-bent-b { from { transform: rotate(60deg); } to { transform: rotate(110deg); } }
+@keyframes dz-knee-f { from { transform: rotate(-24deg); } to { transform: rotate(10deg); } }
+@keyframes dz-knee-b { from { transform: rotate(10deg); } to { transform: rotate(-24deg); } }
+@keyframes dz-side {
+  0%, 100% { transform: translateX(-10%); }
+  25% { transform: translateX(0) translateY(-8%); }
+  50% { transform: translateX(10%); }
+  75% { transform: translateX(0) translateY(-8%); }
+}
+@keyframes dz-wave-f { from { transform: rotate(-145deg); } to { transform: rotate(-105deg); } }
+@keyframes dz-wave-b { from { transform: rotate(150deg); } to { transform: rotate(110deg); } }
+@media (prefers-reduced-motion: reduce) { .dance-art *, .dance-notes text { animation: none !important; } }
 
 /* нажали на стоящего слоника без музыки: притоптывает и подсвечивает плеер */
 .ask-dance { transform-box: fill-box; transform-origin: 50% 100%; animation: ask-dance .6s ease-in-out 3; }

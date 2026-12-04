@@ -6,6 +6,7 @@ import MagicCursor from './MagicCursor.jsx';
 import Fireworks, { FIRE_AT } from './Fireworks.jsx';
 import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
 import { Confetti, Countdown, Rink, SantaWalk, ThanksBubble } from './FairLife.jsx';
+import { DanceFella } from './FairDance.jsx';
 import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires, SnowballFight } from './FairAmbient.jsx';
 import {
   CABIN_GIFT,
@@ -593,8 +594,11 @@ export default function Fair({ onClose }) {
                 <DanceNotes />
                 <g className={`fair-dance d${i}`}>
                   <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
-                    <g transform="translate(-95 -176)">
+                    <g className="stand-art" transform="translate(-95 -176)">
                       <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
+                    </g>
+                    <g className="dance-art">
+                      <DanceFella look={b.look} scarf={b.scarf} />
                     </g>
                   </g>
                 </g>
@@ -604,8 +608,11 @@ export default function Fair({ onClose }) {
               <DanceNotes />
               <g className="fair-dance d3">
                 <g key={fed?.key === 'el-g' ? fed.id : 0} className={fed?.key === 'el-g' ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
-                  <g transform="translate(-95 -176)">
+                  <g className="stand-art" transform="translate(-95 -176)">
                     <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+                  </g>
+                  <g className="dance-art">
+                    <DanceFella look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} scarf="#2a9d8f" scale={1.65} />
                   </g>
                 </g>
               </g>
