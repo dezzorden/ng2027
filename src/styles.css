@@ -271,7 +271,8 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .swatch.selected { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); transform: scale(1.12); }
 .custom-color { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-weight: 700; cursor: pointer; }
 .custom-color input { width: 42px; height: 32px; border: none; background: none; padding: 0; cursor: pointer; }
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.actions .btn { min-width: 0; white-space: normal; text-align: center; padding-inline: 10px; }
 .actions .primary { grid-column: 1 / -1; padding: 13px; font-size: 17px; }
 
 .canvas-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -1203,3 +1204,8 @@ body:has(.player.is-playing) .stand-art { display: none; }
 @keyframes wants-music { 50% { box-shadow: 0 0 0 4px rgba(244, 201, 93, .9), 0 0 28px 6px rgba(244, 201, 93, .7); } }
 @keyframes wants-music-btn { 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .ask-dance, .player.wants-music, .player.wants-music .play-btn { animation: none; } .player.wants-music { box-shadow: 0 0 0 4px rgba(244, 201, 93, .9); } }
+
+/* окно сохранения: кнопки по центру; «Пойти поработать» со слоником */
+.modal-actions.center { justify-content: center; }
+.work-btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
+.work-btn svg { width: 26px; height: 22px; overflow: visible; flex: none; }

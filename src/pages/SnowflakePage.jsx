@@ -8,6 +8,7 @@ import { svgToDataUrl } from '../lib/svg.js';
 import { galleryDb, uid } from '../lib/db.js';
 import { navigate } from '../lib/router.js';
 import Modal from '../components/Modal.jsx';
+import WorkButton from '../components/WorkButton.jsx';
 import { toast } from '../components/Toasts.jsx';
 import Elephant, { LOOKS } from '../components/Elephant.jsx';
 import { celebrate } from '../lib/celebrate.js';
@@ -440,9 +441,10 @@ function SaveDialog({ svg, data, defaultTitle, onClose }) {
         <img src={svgToDataUrl(svg)} alt="Предпросмотр" />
       </div>
       {saved ? (
-        <div className="modal-actions">
+        <div className="modal-actions center">
           <button className="btn ghost" onClick={onClose}>Продолжить</button>
           <button className="btn primary" onClick={() => navigate('/gallery/snowflakes')}>Открыть галерею</button>
+          <WorkButton />
         </div>
       ) : (
         <form onSubmit={save}>
@@ -456,7 +458,7 @@ function SaveDialog({ svg, data, defaultTitle, onClose }) {
               onChange={(e) => setCaption(e.target.value)}
             />
           </label>
-          <div className="modal-actions">
+          <div className="modal-actions center">
             <button type="button" className="btn ghost" onClick={onClose}>Отмена</button>
             <button type="submit" className="btn primary" disabled={busy}>
               {busy ? 'Сохраняем…' : 'Сохранить в галерею'}

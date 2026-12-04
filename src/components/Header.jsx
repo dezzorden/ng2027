@@ -7,11 +7,18 @@ const LINKS = [
 import brandLogo from '../assets/webtech-logo.svg';
 import { SNOWFALL_PATH } from '../lib/router.js';
 
+const openFair = (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  window.dispatchEvent(new Event('open-fair'));
+};
+
 export default function Header({ route }) {
   return (
     <header className="header">
       <a href="#/" className="logo">
-        <img src={brandLogo} alt="WebTech Department" className="logo-brand" />
+        {/* логотип WebTech ведёт на ярмарку, а не на главную */}
+        <img src={brandLogo} alt="WebTech Department" className="logo-brand" title="Ярмарка WebTech" onClick={openFair} />
         <span className="logo-sep" aria-hidden />
         {/* пасхалка: ёлочка открывает ярмарку */}
         <span
@@ -19,11 +26,7 @@ export default function Header({ route }) {
           role="button"
           tabIndex={0}
           aria-label="Секрет"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            window.dispatchEvent(new Event('open-fair'));
-          }}
+          onClick={openFair}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
