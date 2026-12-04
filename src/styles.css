@@ -956,3 +956,63 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .mw-random { margin-top: 0; }
   .mw-actions .btn { flex: 1; }
 }
+
+/* ---------- края снегопада: горка, снеговик, домик, почта, звёзды-желания ---------- */
+.sf-spot { position: absolute; pointer-events: none; }
+.sf-spot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sf-hit { pointer-events: visiblePainted; cursor: pointer; }
+/* санки: съезжают по склону, внизу тормозят и пропадают, снова появляются наверху */
+.sf-sled { transform-origin: 50% 100%; animation: sf-sled 8s linear infinite; will-change: transform, opacity; }
+@keyframes sf-sled {
+  0% { transform: translate(0, 0) rotate(31.5deg); opacity: 0; }
+  6% { opacity: 1; }
+  16% { transform: translate(0, 0) rotate(31.5deg); animation-timing-function: ease-in; }
+  44% { transform: translate(16.67cqw, 10.22cqw) rotate(31.5deg); animation-timing-function: ease-out; }
+  56% { transform: translate(22cqw, 11.2cqw) rotate(3deg); opacity: 1; }
+  64% { transform: translate(22cqw, 11.2cqw) rotate(3deg); opacity: 0; }
+  100% { transform: translate(0, 0) rotate(31.5deg); opacity: 0; }
+}
+.sf-snowman-hint { font: 800 13px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #1f3d6e; stroke-width: 3px; animation: sf-hint-bob 1.6s ease-in-out infinite; }
+@keyframes sf-hint-bob { 50% { opacity: .55; } }
+.sf-pop { transform-box: fill-box; transform-origin: 50% 100%; animation: sf-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes sf-pop { from { transform: scale(.2); opacity: 0; } }
+.sf-broom { transform-box: view-box; transform-origin: 120px 74px; }
+.sf-broom.wave { animation: sf-broom .9s ease-in-out; }
+@keyframes sf-broom { 25% { transform: rotate(-22deg); } 50% { transform: rotate(12deg); } 75% { transform: rotate(-16deg); } }
+.sf-smoke {
+  position: absolute; left: 72.9%; top: 6%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: rgba(230, 238, 250, .55);
+  opacity: 0; animation: sf-smoke 3.9s ease-out infinite; will-change: transform, opacity;
+}
+@keyframes sf-smoke {
+  0% { transform: translate(-50%, 0) scale(.4); opacity: 0; }
+  15% { opacity: .9; }
+  100% { transform: translate(-160%, -420%) scale(2.2); opacity: 0; }
+}
+.sf-roof-lights { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 230, 150, .9)); animation: sf-roof-blink 1s steps(1) infinite; }
+.sf-roof-lights1 { animation-delay: .5s; }
+@keyframes sf-roof-blink { 50% { opacity: .25; } }
+.sf-flag { transform-box: view-box; transform-origin: 65px 44px; transition: transform .3s; }
+.sf-mailbox:hover .sf-flag, .sf-hit:hover .sf-flag { transform: rotate(-12deg); }
+.sf-wstars { position: absolute; inset: 0; pointer-events: none; }
+.sf-wstar {
+  position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto;
+  color: #ffe08a; font-size: 18px; line-height: 26px; text-shadow: 0 0 8px #ffd56b, 0 0 16px rgba(255, 213, 107, .6);
+  animation: sf-wstar 3s ease-in-out infinite, sf-wstar-in .6s ease-out backwards;
+}
+@keyframes sf-wstar { 50% { opacity: .55; } }
+@keyframes sf-wstar-in { from { transform: scale(3); opacity: 0; } }
+.sf-letter { font-size: 28px; transform: translate(-50%, -50%); animation: sf-letter 1.6s ease-in-out forwards; }
+@keyframes sf-letter {
+  0% { transform: translate(-50%, -50%) scale(.4); }
+  18% { transform: translate(-50%, calc(-50% - 30px)) scale(1.1) rotate(-10deg); }
+  85% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3) rotate(20deg); opacity: 0; }
+}
+.mw-letter { width: min(480px, 94vw); }
+.mw-note { margin: 0 0 10px; color: rgba(255, 255, 255, .75); font-size: 14px; }
+.mw-text { width: 100%; box-sizing: border-box; resize: none; }
+.mw-count { margin-right: auto; align-self: center; color: rgba(255, 255, 255, .5); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) {
+  .sf-sled { animation: none; opacity: 1; transform: rotate(31.5deg); }
+  .sf-smoke, .sf-roof-lights, .sf-wstar { animation: none; }
+}

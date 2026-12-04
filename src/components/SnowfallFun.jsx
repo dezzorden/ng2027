@@ -266,6 +266,7 @@ export const fxGold = () => ({
 export const fxJack = (x, y) => ({ type: 'jack', x, y, ms: 2000, look: LOOKS[(Math.random() * LOOKS.length) | 0] });
 export const fxSay = (x, y, text, ms = 2600) => ({ type: 'say', x, y, text, ms });
 export const fxDrop = (x, y, fall) => ({ type: 'drop', x, y, fall, ms: 1500 });
+export const fxLetter = (x, y, tx, ty) => ({ type: 'letter', x, y, dx: tx - x, dy: ty - y, ms: 1600 });
 
 export function FxLayer({ fx }) {
   return (
@@ -323,6 +324,12 @@ export function FxLayer({ fx }) {
                   <rect x="-2" y="-6" width="4" height="18" fill="#f4c95d" />
                   <path d="M0 -6q-7 -7 -8 -1q3 2 8 1q7 -7 8 -1q-3 2 -8 1" fill="#f4c95d" />
                 </svg>
+              </div>
+            );
+          case 'letter':
+            return (
+              <div key={f.id} className="sf-letter" style={{ ...at, '--dx': `${f.dx}px`, '--dy': `${f.dy}px` }}>
+                ✉️
               </div>
             );
           default:

@@ -9,8 +9,9 @@ import { boop, chime, jingle, melody, moonChime, pop } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import Fireworks from './Fireworks.jsx';
 import { Wardrobe, lookOf, readMine, saveMine } from './MyElephant.jsx';
+import { Forest, Hill, House, LetterForm, Mailbox, Sledder, Snowman, WishStars, addLetter, readLetters } from './SnowfallSides.jsx';
 import {
-  Aurora, FxLayer, Gift, LEVELS, Moon, Sleigh, askTiltPermission, fxConfetti, fxDrop, fxGold, fxJack, fxNotes, fxSay,
+  Aurora, FxLayer, Gift, LEVELS, Moon, Sleigh, askTiltPermission, fxConfetti, fxDrop, fxGold, fxJack, fxLetter, fxNotes, fxSay,
   readLevel, useWind, writeLevel,
 } from './SnowfallFun.jsx';
 
@@ -727,7 +728,9 @@ export default function Snowfall({ onClose }) {
         <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
           {SKY_STARS.map(([x, y, r], i) => (i % 4 ? <circle key={i} cx={x} cy={y} r={r} fill="#fff" /> : null))}
           <path d="M-600 700V500H0Q200 440 380 480T760 470T1200 480H1800V700Z" fill="#2c4f85" />
+          <Forest />
           <path d="M-600 700V560H0Q300 520 600 552T1200 548H1800V700Z" fill="#dfe9f8" />
+          <Hill />
           <ellipse cx="600" cy="625" rx="470" ry="92" fill="#eef4fc" />
           <ellipse cx="600" cy="612" rx="352" ry="70" fill="none" stroke="#cddcf1" strokeWidth="6" />
         </svg>
@@ -747,6 +750,10 @@ export default function Snowfall({ onClose }) {
         <svg className="fair-layer" viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
           <TreeDecor />
         </svg>
+        <Sledder refs={refs} />
+        <Snowman refs={refs} />
+        <House refs={refs} />
+        <Mailbox refs={refs} />
         {GIFTS.map((g, i) => (
           <Gift key={i} g={g} i={i} refs={refs} z={Z.tree} />
         ))}
@@ -757,6 +764,28 @@ export default function Snowfall({ onClose }) {
     ),
     [refs]
   );
+  refs.current.say = (x, y, text) => addFx(fxSay(x, y, text));
+  // письмо Деду Морозу: конверт летит из ящика в небо и становится звездой
+  const [letters, setLetters] = useState(readLetters);
+  const [letterOpen, setLetterOpen] = useState(false);
+  refs.current.mail = () => setLetterOpen(true);
+  const sendLetter = (text) => {
+    setLetterOpen(false);
+    const [next, star] = addLetter(letters, text);
+    const box = refs.current.mailbox?.getBoundingClientRect();
+    const tx = (star.x / 100) * window.innerWidth;
+    const ty = (star.y / 100) * window.innerHeight;
+    if (box) addFx(fxLetter(box.left + box.width / 2, box.top + box.height * 0.35, tx, ty));
+    later(box ? 1500 : 0, () => {
+      setLetters(next);
+      chime();
+    });
+  };
+  const pickStar = (s, e) => {
+    moonChime();
+    const r = e.currentTarget.getBoundingClientRect();
+    addFx(fxSay(Math.min(Math.max(r.left + r.width / 2, 160), window.innerWidth - 160), r.top - 4, s.t, 4000));
+  };
   const [myEl, setMyEl] = useState(readMine);
   const [wardrobe, setWardrobe] = useState(false);
   const myLook = useMemo(() => myEl && lookOf(myEl), [myEl]);
@@ -773,10 +802,15 @@ export default function Snowfall({ onClose }) {
   };
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && (wardrobe ? setWardrobe(false) : onClose());
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (letterOpen) setLetterOpen(false);
+      else if (wardrobe) setWardrobe(false);
+      else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, wardrobe]);
+  }, [onClose, wardrobe, letterOpen]);
 
   const choose = (v) => {
     writeSource(v);
@@ -797,6 +831,7 @@ export default function Snowfall({ onClose }) {
       </div>
       <Moon onClick={moon} glow={aurora > 0} />
       <Constellation onLit={hopAll} />
+      <WishStars letters={letters} onPick={pickStar} />
       <Sleigh onDrop={sleighDrop} />
       <Fireworks className="sfall-fireworks" />
       <FlakeLayer urls={urls} level={level} windRef={windRef} />
@@ -835,7 +870,7 @@ export default function Snowfall({ onClose }) {
               ))}
             </div>
             <p className="sfall-hint">
-              <span className="sfall-hint-long">Нажми на звезду, луну, подарки, слоников и созвездие ✨ Следи за небом!</span>
+              <span className="sfall-hint-long">Нажми на звезду, луну, подарки, слоников, снеговика, домик и почту ✨ Следи за небом!</span>
               <span className="sfall-hint-short">Нажимай на всё ✨</span>
             </p>
           </div>
@@ -856,6 +891,7 @@ export default function Snowfall({ onClose }) {
         </div>
       </div>
       {/* поверх плеера музыки, поэтому не внутри .sfall */}
+      {letterOpen && createPortal(<LetterForm onSend={sendLetter} onClose={() => setLetterOpen(false)} />, document.body)}
       {wardrobe && createPortal(<Wardrobe initial={myEl} onSave={saveMyEl} onRemove={removeMyEl} onClose={() => setWardrobe(false)} />, document.body)}
     </div>
   );
