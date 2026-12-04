@@ -6,6 +6,7 @@ import MagicCursor from './MagicCursor.jsx';
 import Fireworks, { FIRE_AT } from './Fireworks.jsx';
 import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
 import { Confetti, Countdown, Rink, SantaWalk } from './FairLife.jsx';
+import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires } from './FairAmbient.jsx';
 import {
   CABIN_GIFT,
   GIFTS_TOTAL,
@@ -486,6 +487,7 @@ export default function Fair({ onClose }) {
 
   return createPortal(
     <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
+      <FairSky />
       <Fireworks loop area={0.3} className="fair-fireworks" />
       <MagicCursor theme="fair" />
       <div className="fair-scene" onClick={onSky}>
@@ -509,9 +511,11 @@ export default function Fair({ onClose }) {
             <path d="M-600 700V470H0L140 360L260 430L420 320L560 440L700 330L860 430L1000 340L1200 450H1800V700Z" fill="#3c5f95" />
             <path d="M140 360L172 386L150 384L126 372ZM420 320L456 350L430 346L396 340ZM700 330L736 360L708 356L676 350ZM1000 340L1034 368L1008 364L978 358Z" fill="#eaf2ff" />
             <path d="M-600 700V520H0Q300 470 600 510T1200 500H1800V700Z" fill="#dfe9f8" />
+            <FairWires />
             <Countdown />
             <WheelSupports />
           </svg>
+          <FairBulbs />
           <FerrisWheel
             onCabin={onCabin}
             giftCabin={game === 'gifts' && !found.includes('cabin') ? CABIN_GIFT : -1}
@@ -533,6 +537,8 @@ export default function Fair({ onClose }) {
             {game === 'gifts' && <HiddenGifts layer="back" found={found} onFind={onFind} />}
             <path d="M-600 700V600H0Q300 584 600 598T1200 592H1800V700Z" fill="#eef4fc" />
           </svg>
+          <FairGlows stalls={STALLS} />
+          <FairPeople />
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
             <Rink />
           </svg>
@@ -584,6 +590,7 @@ export default function Fair({ onClose }) {
           </svg>
         </div>
       </div>
+      <FairSnow hidden={game === 'snow' || game === 'tir'} />
       <div className="fair-head">
         <div>
           <h2>🎡 Ярмарка WebTech</h2>
