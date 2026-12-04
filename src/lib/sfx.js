@@ -86,3 +86,40 @@ export function boop() {
   o.start(t);
   o.stop(t + 0.2);
 }
+
+/** Начало «Jingle Bells» колокольчиками — сюрприз из подарка. */
+export function melody() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.03;
+  const E = 659.3, G = 784, C = 523.3, D = 587.3;
+  const notes = [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4]];
+  let at = 0;
+  notes.forEach(([f, d]) => {
+    bell(c, t + at * 0.19, f, 0.05);
+    at += d;
+  });
+}
+
+/** Бубенцы саней: россыпь коротких высоких звонов. */
+export function jingle() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  for (let i = 0; i < 10; i++) bell(c, t + i * 0.055 + Math.random() * 0.02, 2600 + Math.random() * 1600, 0.018);
+}
+
+/** Хлопушка: короткий щелчок шума. */
+export function pop() {
+  const c = audio();
+  if (!c) return;
+  puff(c, c.currentTime + 0.01, 0.12);
+}
+
+/** Тихий «лунный» аккорд — низкие колокольчики. */
+export function moonChime() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  [392, 493.9, 587.3, 784].forEach((f, i) => bell(c, t + i * 0.22, f, 0.04));
+}

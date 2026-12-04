@@ -160,10 +160,7 @@ function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete
         </div>
         <div className="viewer-actions">
           {isFlake(item) && (
-            <>
-              <a className="btn ghost" href={`#/snowflake/${encodeURIComponent(item.id)}`}>✏️ Изменить</a>
-              <button className="btn ghost" onClick={() => printTemplate({ ...item.snowflake, title: item.title })}>🖨 Шаблон</button>
-            </>
+            <button className="btn ghost" onClick={() => printTemplate({ ...item.snowflake, title: item.title })}>🖨 Шаблон</button>
           )}
           <button className="btn ghost" onClick={download}>⬇ PNG</button>
           <button className="btn ghost" onClick={toggleFullscreen}>{isFs ? '⤡ Выйти' : '⤢ Весь экран'}</button>

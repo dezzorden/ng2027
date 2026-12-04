@@ -52,28 +52,30 @@ npm start         # собрать сайт и запустить сервер �
 
 ## Сайт на GitHub Pages + свой сервер
 
-Сайт (страницы, картинки, встроенная музыка) раздаёт GitHub Pages, а общие данные — галерею,
-загруженные картинки и треки — хранит сервер `server/server.js` на вашей машине.
+Сайт (страницы, картинки, встроенная музыка) раздаёт GitHub Pages — https://dezzorden.github.io/ng2027/.
+Общие данные — галерею, загруженные картинки и треки — хранит `server/server.js` на сервере
+2.56.120.241. API доступен по `https://yourherostickers.ru/ng/` через уже работающий там nginx
+и его сертификат Let's Encrypt.
 
-### 1. Сервер
-
-Нужны Node.js 22+ и доменное имя, которое указывает на сервер (A-запись). GitHub Pages открыт по
-HTTPS, поэтому и API должен быть по HTTPS — иначе браузер заблокирует запросы.
-
-```bash
-sudo git clone -b server https://github.com/dezzorden/ng2027.git /opt/ng
-cd /opt/ng && sudo npm ci && sudo npm run build
-sudo mkdir -p /var/lib/ng
+```
+браузер → GitHub Pages (сайт)
+        → https://yourherostickers.ru/ng/api/… → nginx → 127.0.0.1:3000 (служба ng) → /var/lib/ng
 ```
 
-Служба `/etc/systemd/system/ng.service`:
+### Сервер (как сейчас настроено)
+
+- Node.js 22 (`apt install nodejs`); сборка на сервере не нужна — у `server/server.js` нет зависимостей.
+- Код: `/opt/ng` — клон ветки `server`. Данные: `/var/lib/ng` (владелец — системный пользователь `ng`).
+- Служба `/etc/systemd/system/ng.service`:
 
 ```ini
 [Unit]
-Description=Новогодняя раскраска — API
+Description=Новогодняя раскраска — API (GitHub Pages)
 After=network.target
 
 [Service]
+User=ng
+Group=ng
 WorkingDirectory=/opt/ng
 ExecStart=/usr/bin/node server/server.js
 Environment=PORT=3000
@@ -81,49 +83,62 @@ Environment=DATA_DIR=/var/lib/ng
 Environment=CORS_ORIGIN=https://dezzorden.github.io
 Environment=TRUST_PROXY=1
 Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ng
+PrivateTmp=true
+# только nginx на этой же машине: снаружи порт 3000 недоступен
+IPAddressAllow=localhost
+IPAddressDeny=any
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now ng
-```
+`CORS_ORIGIN` — адрес сайта на Pages **без пути** (не `.../ng2027/`), можно несколько через запятую.
 
-`CORS_ORIGIN` — адрес сайта на Pages **без пути** (не `.../ng2027/`). Можно перечислить
-несколько через запятую.
+- nginx: существующие настройки не менялись, кроме одной строки
+  `include /etc/nginx/snippets/ng.conf;` в блоке `server_name yourherostickers.ru` (443),
+  перед `location /` в `/etc/nginx/sites-available/hive-proxy`.
+  Файл `/etc/nginx/snippets/ng.conf`:
 
-HTTPS проще всего через [Caddy](https://caddyserver.com/docs/install) — сертификат он получит сам.
-`/etc/caddy/Caddyfile`:
-
-```
-api.example.ru {
-    reverse_proxy localhost:3000
+```nginx
+location ^~ /ng/ {
+    proxy_pass http://127.0.0.1:3000/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 32m;   # треки до 30 МБ
+    proxy_read_timeout 60s;
 }
 ```
 
-```bash
-sudo systemctl reload caddy
-curl https://api.example.ru/api/gallery   # должен ответить [] или списком работ
-```
+Чтобы отключить API, уберите строку `include` и выполните `nginx -t && systemctl reload nginx`.
 
-Если вместо Caddy nginx — добавьте `client_max_body_size 32m;` (треки до 30 МБ).
+### GitHub
 
-### 2. GitHub Pages
+- Settings → Pages → Source: **GitHub Actions**.
+- Settings → Secrets and variables → Actions → **Variables**: `API_URL` = `https://yourherostickers.ru/ng`.
+  Адрес встраивается в сайт при сборке — после смены переменной запустите
+  Actions → Deploy to GitHub Pages → **Run workflow**.
 
-1. Settings → Pages → Source: **GitHub Actions**.
-2. Settings → Secrets and variables → Actions → вкладка **Variables** → New repository variable:
-   `API_URL` = `https://api.example.ru`.
-3. Влить ветку `server` в `main` и запушить — workflow соберёт сайт с этим адресом:
-   ```bash
-   git checkout main && git merge --ff-only server && git push origin main
-   ```
+### Обновления и проверка
 
-### Обновления
-
-- Сайт: пуш в `main` (или Actions → Deploy to GitHub Pages → Run workflow).
-- Сервер: `cd /opt/ng && sudo git pull && sudo npm ci && sudo systemctl restart ng`.
-- Резервная копия данных — папка `/var/lib/ng`.
+- Сайт: влить `server` в `main` и запушить — сборка запустится сама. GitHub Pages кэширует
+  страницу до 10 минут: после выкладки обновляйте без кэша (Cmd/Ctrl + Shift + R).
+- Сервер (если менялся `server/server.js`):
+  ```bash
+  ssh root@2.56.120.241 'cd /opt/ng && git pull && systemctl restart ng'
+  ```
+- Проверить, что API жив: `curl https://yourherostickers.ru/ng/api/gallery` — список работ.
+- Журнал: `ssh root@2.56.120.241 'journalctl -u ng -n 50 --no-pager'`.
+- Резервная копия данных:
+  ```bash
+  scp -r root@2.56.120.241:/var/lib/ng ~/ng-backup-$(date +%F)
+  ```
 
 ## Разработка
 

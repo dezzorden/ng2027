@@ -689,7 +689,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 /* страница «Мой снегопад»: хоровод вокруг ёлки, снег из снежинок галереи */
 .sfall {
-  position: fixed; inset: 0; z-index: 100; overflow: hidden;
+  position: fixed; inset: 0; z-index: 100; overflow: hidden; overflow: clip; /* clip: фокус кнопки не сдвигает сцену */
   background: linear-gradient(180deg, #081430 0%, #132a58 55%, #24467e 100%);
   animation: appear .4s ease;
 }
@@ -714,7 +714,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .sfall-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
 /* пустые места шапки пропускают нажатия к звезде и созвездию */
 .sfall-head { pointer-events: none; }
-.sfall-head h2, .sfall-source, .sfall-note, .sfall-head > button { pointer-events: auto; }
+.sfall-head h2, .sfall-source, .sfall-level, .sfall-note, .sfall-head > button { pointer-events: auto; }
 .sfall-head h2 { margin: 0 0 8px; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
 .sfall-source { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14, 30, 62, .85); border: 1px solid var(--border); }
 .sfall-source button { white-space: nowrap; padding: 7px 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
@@ -729,7 +729,9 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 @media (max-width: 560px) { .sfall-source button { padding: 6px 10px; font-size: 13px; } }
 /* сюрпризы снегопада */
 .sfall-hint { margin: 8px 0 0; color: rgba(255, 255, 255, .75); font-size: 13px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
-.sf-dancer { cursor: pointer; }
+/* нажимается только нарисованный слоник, а не его прозрачная рамка — иначе рамки закрывают подарки */
+.sf-dancer, .sf-dancer > svg { pointer-events: none; }
+.sf-dancer svg * { pointer-events: visiblePainted; cursor: pointer; }
 .sf-star-btn { position: absolute; left: 45.4%; top: 2.6%; width: 9.2%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .sf-wish {
   display: none; position: absolute; left: 0; top: 0; padding: 6px 12px; border-radius: 14px; white-space: nowrap; pointer-events: none;
@@ -779,3 +781,95 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 }
 @media (prefers-reduced-motion: reduce) { .sf-const.lit svg, .sf-meteor, .sfall.party .sf-lamps { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .sfall-star-glow { animation: none; } }
+
+/* ---------- маленькие сюрпризы снегопада ---------- */
+.sfall-tools { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-top: 8px; }
+.sfall-tools .sfall-hint { margin: 0; }
+.sfall-hint-short { display: none; }
+@media (max-width: 760px) { .sfall-hint-long { display: none; } .sfall-hint-short { display: inline; } }
+.sfall-level { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(14, 30, 62, .85); border: 1px solid var(--border); vertical-align: top; }
+.sfall-level button { padding: 6px 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: -2px; cursor: pointer; white-space: nowrap; }
+.sfall-level button:hover { color: #fff; }
+.sfall-level button.active { background: #dbe9ff; color: #1d3a66; }
+@media (max-width: 560px) { .sfall-level button { padding: 5px 9px; } }
+
+/* снег наклоняется ветром целым слоем */
+.sfall-wind { position: absolute; inset: 0; transform-origin: 50% 50%; transition: transform .8s ease-out; will-change: transform; }
+
+/* подарки */
+.sf-gift { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+.sf-gift svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sf-gift-lid { transform-box: fill-box; transform-origin: 0% 100%; transition: transform .25s ease-out; }
+.sf-gift:hover .sf-gift-lid { transform: translateY(-3px) rotate(-4deg); }
+.sf-gift.open .sf-gift-lid { animation: gift-lid 1.5s ease-out; }
+@keyframes gift-lid { 15% { transform: translateY(-60%) rotate(-28deg); } 70% { transform: translateY(-50%) rotate(-22deg); } 100% { transform: none; } }
+
+/* луна и сияние */
+.sf-moon { position: absolute; right: 9%; top: 8vh; width: clamp(64px, 6vw, 104px); aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer; }
+.sf-moon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sf-moon-halo { fill: rgba(255, 246, 213, .12); transition: fill .4s; }
+.sf-moon:hover .sf-moon-halo, .sf-moon.glow .sf-moon-halo { fill: rgba(255, 246, 213, .3); }
+.sf-aurora { position: absolute; left: 0; right: 0; top: 0; height: 60%; pointer-events: none; animation: aurora-life 9.5s ease-in-out forwards; will-change: opacity; }
+.sf-aurora i {
+  position: absolute; left: -25%; width: 150%; height: 42%; border-radius: 50%; will-change: transform;
+  background: radial-gradient(ellipse at center, rgba(90, 255, 180, .75), rgba(90, 255, 180, .3) 40%, rgba(90, 255, 180, 0) 70%);
+  animation: aurora-wave 3.6s ease-in-out infinite alternate;
+}
+.sf-aurora i:nth-child(1) { top: 6%; transform: rotate(-7deg); }
+.sf-aurora i:nth-child(2) { top: 20%; animation-duration: 4.4s; animation-delay: -1.5s;
+  background: radial-gradient(ellipse at center, rgba(150, 120, 255, .6), rgba(150, 120, 255, .22) 40%, rgba(150, 120, 255, 0) 70%); }
+.sf-aurora i:nth-child(3) { top: 34%; animation-duration: 5.2s; animation-delay: -3s;
+  background: radial-gradient(ellipse at center, rgba(80, 220, 255, .55), rgba(80, 220, 255, .2) 40%, rgba(80, 220, 255, 0) 70%); }
+@keyframes aurora-life { 0% { opacity: 0; } 18%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes aurora-wave { from { transform: translateX(-6%) rotate(-7deg) scaleY(.8); } to { transform: translateX(6%) rotate(4deg) scaleY(1.35); } }
+
+/* сани Деда Мороза */
+.sf-sleigh {
+  position: absolute; left: 0; top: 13vh; width: clamp(170px, 17vw, 270px); padding: 0; border: 0; background: none; cursor: pointer;
+  animation: sleigh-fly 16s linear forwards; will-change: transform;
+}
+.sf-sleigh svg { display: block; width: 100%; height: auto; overflow: visible; animation: sleigh-wave 2.2s ease-in-out infinite alternate; }
+.sf-deer { animation: deer-run .5s ease-in-out infinite alternate; transform-box: fill-box; }
+.sf-deer + .sf-deer { animation-delay: -.25s; }
+@keyframes sleigh-fly { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
+@keyframes sleigh-wave { from { transform: translateY(-10px) rotate(-3deg); } to { transform: translateY(14px) rotate(2deg); } }
+@keyframes deer-run { to { transform: translateY(-3px); } }
+
+/* эффекты поверх сцены */
+.sf-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sf-confetti, .sf-notes, .sf-jack, .sf-say, .sf-drop { position: absolute; }
+.sf-confetti i { position: absolute; left: 0; top: 0; border-radius: 2px; animation: confetti 1.4s cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes confetti {
+  60% { opacity: 1; }
+  to { transform: translate(var(--dx), calc(var(--dy) + 160px)) rotate(var(--r)); opacity: 0; }
+}
+.sf-notes i { position: absolute; left: 0; top: 0; color: #fff3b0; font-style: normal; font-size: 26px; text-shadow: 0 2px 8px rgba(0, 0, 0, .5); opacity: 0; animation: note-up 1.6s ease-out forwards; }
+@keyframes note-up { 15% { opacity: 1; } to { transform: translate(var(--dx), -150px) rotate(12deg); opacity: 0; } }
+.sf-gold { position: absolute; inset: 0; }
+.sf-gold i { position: absolute; top: -12px; border-radius: 50%; background: radial-gradient(circle, #fff6c8, #f4c95d 55%, rgba(244, 201, 93, 0) 72%); animation: gold-fall 2s ease-in forwards; }
+@keyframes gold-fall { to { transform: translateY(105vh); } }
+.sf-jack { width: 74px; margin: -70px 0 0 -37px; animation: jack 2s ease-out forwards; transform-origin: 50% 100%; }
+.sf-jack svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sf-jack span { position: absolute; left: 70%; top: -12px; padding: 3px 9px; border-radius: 12px; background: #fff; color: #3b2a07; font-weight: 800; font-size: 13px; white-space: nowrap; }
+@keyframes jack {
+  0% { transform: translateY(40px) scale(.3); opacity: 0; }
+  18% { transform: translateY(-14px) scale(1.1); opacity: 1; }
+  30%, 80% { transform: none; opacity: 1; }
+  100% { transform: translateY(30px) scale(.4); opacity: 0; }
+}
+.sf-say {
+  transform: translate(-50%, -100%); padding: 6px 12px; border-radius: 14px; background: #fff; color: #3b2a07;
+  font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); animation: cap-in .3s ease;
+}
+.sf-drop { width: 34px; margin-left: -17px; animation: gift-drop 1.3s ease-in forwards; }
+.sf-drop svg { display: block; width: 100%; height: auto; overflow: visible; animation: gift-sway .4s ease-in-out infinite alternate; }
+@keyframes gift-drop { to { transform: translateY(var(--fall)); } 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes gift-sway { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+
+@media (max-aspect-ratio: 1/1) {
+  .sf-moon { right: 5vw; top: 30vh; width: 15vw; }
+  .sf-sleigh { top: 31vh; width: 42vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-aurora i, .sf-sleigh, .sf-sleigh svg, .sf-deer, .sf-gift.open .sf-gift-lid { animation: none; }
+}

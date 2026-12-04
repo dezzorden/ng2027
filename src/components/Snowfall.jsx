@@ -4,9 +4,13 @@ import { isMine } from '../lib/db.js';
 import { buildSnowflakeSvg, randomCuts } from '../lib/snowflake.js';
 import { svgToDataUrl } from '../lib/svg.js';
 import { celebrate } from '../lib/celebrate.js';
-import { boop, chime } from '../lib/sfx.js';
+import { boop, chime, jingle, melody, moonChime, pop } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import Fireworks from './Fireworks.jsx';
+import {
+  Aurora, FxLayer, Gift, LEVELS, Moon, Sleigh, askTiltPermission, fxConfetti, fxDrop, fxGold, fxJack, fxNotes, fxSay,
+  readLevel, useWind, writeLevel,
+} from './SnowfallFun.jsx';
 
 // «Мой снегопад»: слоники водят хоровод вокруг большой ёлки с гирляндой, а сверху падают
 // снежинки из галереи — свои или всех (выбор хранится в куки).
@@ -18,7 +22,7 @@ const writeSource = (v) => {
   document.cookie = `${SOURCE_COOKIE}=${v}; max-age=31536000; path=/; SameSite=Lax`;
 };
 
-const FLAKES = 26;
+const FLAKES = 40; // сколько падает — зависит от силы снегопада (LEVELS)
 const RANDOM_FLAKES = 6;
 
 // ---------- ёлка ----------
@@ -305,14 +309,6 @@ function TreeDecor() {
       </g>
       <path d={STAR} fill="url(#star-fill)" stroke="#e0a000" strokeWidth="3" strokeLinejoin="round" />
       <path d={starPath(TX, STAR_Y + 2, 18, 8)} fill="#fff8c8" opacity=".7" />
-      {GIFTS.map(([x, y, w, h, c, r], i) => (
-        <g key={i}>
-          <rect x={x - w / 2} y={y - h} width={w} height={h} rx="3" fill={c} />
-          <rect x={x - 4} y={y - h} width="8" height={h} fill={r} opacity=".9" />
-          <rect x={x - w / 2} y={y - h * 0.6} width={w} height="6" fill={r} opacity=".9" />
-          <path d={`M${x} ${y - h}q-12 -12 -14 -2q6 4 14 2q12 -12 14 -2q-6 4 -14 2`} fill={r} />
-        </g>
-      ))}
     </g>
   );
 }
@@ -339,6 +335,14 @@ const pctY = (v) => `${((v / BOX.h) * 100).toFixed(2)}%`;
 const Z = { back: 10, glow: 199, tree: 200, front: 300 };
 const ARM = 30; // длина нарисованной руки; к соседу её растягивают
 const HOP_MS = 650; // прыжок слоника по нажатию
+const PRESENTS = [
+  'Дед Мороз прислал мандарин 🍊',
+  'Подарок: тёплые варежки 🧤',
+  'Тебе — горячее какао ☕',
+  'Внутри — чуточку волшебства ✨',
+  'Подарок: целый сугроб радости ☃️',
+  'Тебе — новогодняя удача 🍀',
+];
 const WISHES = [
   'С Новым годом!',
   'Пусть сбудутся мечты!',
@@ -526,12 +530,12 @@ function useFlakeUrls(source) {
   return { ...info, urls };
 }
 
-const FlakeLayer = memo(function FlakeLayer({ urls }) {
+const FlakeLayer = memo(function FlakeLayer({ urls, level, windRef }) {
   const flakes = useMemo(
     () =>
       Array.from({ length: FLAKES }, (_, i) => ({
         id: i,
-        left: Math.random() * 100,
+        left: -10 + Math.random() * 120, // с запасом по краям: ветер наклоняет слой
         size: 22 + Math.random() * 38,
         duration: 11 + Math.random() * 13,
         delay: -Math.random() * 24,
@@ -541,10 +545,11 @@ const FlakeLayer = memo(function FlakeLayer({ urls }) {
       })),
     []
   );
-  if (!urls.length) return null;
+  const { count, speed } = LEVELS[level];
   return (
     <div className="sfall-snow" aria-hidden>
-      {flakes.map((f) => (
+      <div className="sfall-wind" ref={windRef}>
+      {urls.length > 0 && flakes.slice(0, count).map((f) => (
         <img
           key={f.id}
           src={urls[f.id % urls.length]}
@@ -555,13 +560,14 @@ const FlakeLayer = memo(function FlakeLayer({ urls }) {
             width: f.size,
             height: f.size,
             opacity: f.opacity,
-            animationDuration: `${f.duration}s`,
+            animationDuration: `${(f.duration * speed).toFixed(2)}s`,
             animationDelay: `${f.delay}s`,
             '--drift': `${f.drift}px`,
             '--spin': `${f.spin}deg`,
           }}
         />
       ))}
+      </div>
     </div>
   );
 });
@@ -614,6 +620,62 @@ export default function Snowfall({ onClose }) {
   const refs = useRef([]);
   useRoundDance(refs);
   const [party, setParty] = useState(0);
+  const [level, setLevel] = useState(readLevel);
+  const windRef = useRef(null);
+  useWind(windRef, level);
+  const [aurora, setAurora] = useState(0);
+  const auroraTimer = useRef(0);
+  useEffect(() => () => clearTimeout(auroraTimer.current), []);
+  // эффекты поверх сцены: конфетти, ноты, золотой снег, слоник из коробки, облачка
+  const [fx, setFx] = useState([]);
+  const fxTimers = useRef([]);
+  useEffect(() => () => fxTimers.current.forEach(clearTimeout), []);
+  const addFx = (item) => {
+    const id = Math.random();
+    setFx((list) => [...list, { ...item, id }]);
+    fxTimers.current.push(setTimeout(() => setFx((list) => list.filter((f) => f.id !== id)), item.ms));
+  };
+  const later = (ms, fn) => fxTimers.current.push(setTimeout(fn, ms));
+  // подарок под ёлкой: каждый раз другой сюрприз
+  refs.current.openGift = (i, x, y) => {
+    const r = refs.current;
+    const kinds = ['confetti', 'jack', 'notes', 'gold'].filter((k) => k !== r.lastGift);
+    const kind = kinds[(Math.random() * kinds.length) | 0];
+    r.lastGift = kind;
+    if (kind === 'confetti') {
+      pop();
+      addFx(fxConfetti(x, y));
+    } else if (kind === 'jack') {
+      boop();
+      addFx(fxJack(x, y));
+    } else if (kind === 'notes') {
+      melody();
+      addFx(fxNotes(x, y));
+    } else {
+      chime();
+      addFx(fxGold());
+    }
+  };
+  const moon = () => {
+    moonChime();
+    setAurora((n) => n + 1);
+    clearTimeout(auroraTimer.current);
+    auroraTimer.current = setTimeout(() => setAurora(0), 9500);
+  };
+  // сани: подарок падает на снег и рассыпается конфетти с пожеланием
+  const sleighDrop = (x, y) => {
+    jingle();
+    const ground = window.innerHeight * 0.86;
+    const fall = Math.max(60, ground - y);
+    addFx(fxDrop(x, y, fall));
+    later(1300, () => {
+      pop();
+      addFx(fxConfetti(x, y + fall));
+      // облачко с текстом не уезжает за край экрана
+      const sx = Math.min(Math.max(x, 130), window.innerWidth - 130);
+      addFx(fxSay(sx, y + fall - 30, PRESENTS[(Math.random() * PRESENTS.length) | 0]));
+    });
+  };
   const partyTimer = useRef(0);
   useEffect(() => () => clearTimeout(partyTimer.current), []);
   const hopAll = () => {
@@ -651,8 +713,6 @@ export default function Snowfall({ onClose }) {
       <div className="fair-stage">
         <svg className="fair-layer" viewBox="0 0 1200 700" aria-hidden>
           {SKY_STARS.map(([x, y, r], i) => (i % 4 ? <circle key={i} cx={x} cy={y} r={r} fill="#fff" /> : null))}
-          <circle cx="1060" cy="100" r="42" fill="#fff6d5" />
-          <circle cx="1076" cy="88" r="38" fill="#14295a" opacity=".92" />
           <path d="M-600 700V500H0Q200 440 380 480T760 470T1200 480H1800V700Z" fill="#2c4f85" />
           <path d="M-600 700V560H0Q300 520 600 552T1200 548H1800V700Z" fill="#dfe9f8" />
           <ellipse cx="600" cy="625" rx="470" ry="92" fill="#eef4fc" />
@@ -676,6 +736,9 @@ export default function Snowfall({ onClose }) {
         <svg className="fair-layer" viewBox="0 0 1200 700" style={{ zIndex: Z.tree }} aria-hidden>
           <TreeDecor />
         </svg>
+        {GIFTS.map((g, i) => (
+          <Gift key={i} g={g} i={i} refs={refs} z={Z.tree} />
+        ))}
         <div className="sfall-star-glow" style={{ zIndex: Z.glow }} aria-hidden />
         <button type="button" className="sf-star-btn" style={{ zIndex: Z.front + 200 }} onClick={() => refs.current.star?.()} aria-label="Зажечь звезду" />
         <div className="sf-wish" ref={(el) => ((refs.current.wish ??= {}).el = el)} style={{ zIndex: Z.front + 300 }} aria-live="polite" />
@@ -698,11 +761,15 @@ export default function Snowfall({ onClose }) {
   const noAll = source === 'all' && !loading && !all;
 
   return (
-    <div className={`sfall${party ? ' party' : ''}`} role="dialog" aria-modal="true" aria-label="Мой снегопад">
+    <div className={`sfall${party ? ' party' : ''}`} role="dialog" aria-modal="true" aria-label="Мой снегопад" onPointerDown={askTiltPermission}>
+      <Aurora run={aurora} />
       {scene}
+      <Moon onClick={moon} glow={aurora > 0} />
       <Constellation onLit={hopAll} />
+      <Sleigh onDrop={sleighDrop} />
       <Fireworks className="sfall-fireworks" />
-      <FlakeLayer urls={urls} />
+      <FlakeLayer urls={urls} level={level} windRef={windRef} />
+      <FxLayer fx={fx} />
       <div className="sfall-head">
         <div>
           <h2>❄️ Мой снегопад</h2>
@@ -716,7 +783,31 @@ export default function Snowfall({ onClose }) {
               </button>
             ))}
           </div>
-          <p className="sfall-hint">Нажми на звезду, слоников и созвездие ✨</p>
+          <div className="sfall-tools">
+            <div className="sfall-level" role="radiogroup" aria-label="Сила снегопада">
+              {LEVELS.map((l, i) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={level === i}
+                  aria-label={l.label}
+                  title={l.label}
+                  className={level === i ? 'active' : ''}
+                  onClick={() => {
+                    writeLevel(i);
+                    setLevel(i);
+                  }}
+                >
+                  {l.icon}
+                </button>
+              ))}
+            </div>
+            <p className="sfall-hint">
+              <span className="sfall-hint-long">Нажми на звезду, луну, подарки, слоников и созвездие ✨ Следи за небом!</span>
+              <span className="sfall-hint-short">Нажимай на всё ✨</span>
+            </p>
+          </div>
           {(noMine || noAll) && (
             <p className="sfall-note">
               {noMine ? 'У тебя пока нет снежинок в галерее — падают случайные. ' : 'В галерее пока нет снежинок — падают случайные. '}
