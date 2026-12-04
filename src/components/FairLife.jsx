@@ -41,6 +41,19 @@ function FellaArt({ children, ...art }) {
   );
 }
 
+/** Облачко «спасибо» над угощённым слоником; (0, 0) — над головой. */
+export function ThanksBubble({ text }) {
+  return (
+    <g className="fed-bubble">
+      <rect x={-(text.length * 4.6 + 16)} y="-38" width={text.length * 9.2 + 32} height="32" rx="16" fill="#fff" stroke="#f4c95d" strokeWidth="2.5" />
+      <path d="M0 0l-6 -8h12z" fill="#fff" />
+      <text y="-17" textAnchor="middle" fontSize="15" fontWeight="800" fill="#7a2a12" fontFamily="Nunito, sans-serif">
+        {text}
+      </text>
+    </g>
+  );
+}
+
 /* ---------- каток ---------- */
 const RINK = { cx: 360, cy: 656, rx: 150, ry: 26 };
 const SKATERS = [
@@ -115,7 +128,12 @@ function fallPose(p) {
   return { rot: 0, dx: 0, moving: true };
 }
 
-export function Rink() {
+/** fed — { i, id, text }: кого из конькобежцев угостили; он подпрыгивает, облачко едет за ним. */
+export function Rink({ fed }) {
+  const fedRef = useRef(null);
+  if (fed && fedRef.current?.id !== fed.id) fedRef.current = { ...fed, at: performance.now() };
+  if (!fed) fedRef.current = null;
+  const followRefs = useRef([]);
   const boxRef = useRef(null);
   const skRefs = useRef([]);
   const parts = useRef([]);
@@ -145,7 +163,11 @@ export function Rink() {
       const moving = i !== 0 || pose.moving;
       const ph = (t / 1000) * STRIDE + i * 1.7;
       const push = [Math.max(0, Math.sin(ph)), Math.max(0, -Math.sin(ph))];
-      const bob = moving ? Math.abs(Math.sin(ph)) * 1.6 : 0;
+      const f = fedRef.current;
+      const since = f && f.i === i ? performance.now() - f.at : Infinity;
+      const cheer = since < 900 ? Math.abs(Math.sin((since / 900) * Math.PI * 2)) * 14 : 0;
+      const bob = (moving ? Math.abs(Math.sin(ph)) * 1.6 : 0) + cheer / SKATE_SCALE;
+      followRefs.current[i]?.setAttribute('transform', `translate(${x} ${y - 62})`);
       skRefs.current[i]?.setAttribute('transform', `translate(${x} ${y - bob * SKATE_SCALE}) rotate(${p.rot * (flip ? -1 : 1)}) scale(${flip ? -SKATE_SCALE : SKATE_SCALE} ${SKATE_SCALE})`);
       const el = parts.current[i];
       if (el?.body) {
@@ -186,11 +208,16 @@ export function Rink() {
       <path d={`M${RINK.cx - 60} ${RINK.cy + 8}q40 6 90 -2M${RINK.cx + 40} ${RINK.cy - 10}q30 4 60 -4`} fill="none" stroke="rgba(255,255,255,.7)" strokeWidth="1.5" />
       <g ref={boxRef}>
         {SKATERS.map((sk, i) => (
-          <g key={i} ref={(el) => (skRefs.current[i] = el)}>
+          <g key={i} ref={(el) => (skRefs.current[i] = el)} data-drop={`sk-${i}`}>
             <Skater sk={sk} setPart={setPart(i)} />
           </g>
         ))}
       </g>
+      {SKATERS.map((_, i) => (
+        <g key={i} ref={(el) => (followRefs.current[i] = el)}>
+          {fed?.i === i && <ThanksBubble key={fed.id} text={fed.text} />}
+        </g>
+      ))}
       <g ref={fxRef}>
         {fx.kind === 'dazed' && (
           // позиция — на внешней группе: CSS-покачивание .dizzy заменяет transform своей группы

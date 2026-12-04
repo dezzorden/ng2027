@@ -1097,3 +1097,13 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .fair-snow, .fw-walker, .fw-ball-x, .fw-puff { display: none; }
   .fair-bulbs, .fair-glow, .fw-step svg, .fw-balloon, .fw-thrower { animation: none; }
 }
+/* прохожие не выходят за край сцены — иначе появляется горизонтальная прокрутка */
+.fair-people, .fair-glows { overflow: hidden; }
+/* покупку можно отдать прохожему и игрокам в снежки: нарисованные части ловят мышь */
+.fw-walker svg *, .fw-thrower svg * { pointer-events: visiblePainted; }
+.fair.holding .fw-walker, .fair.holding .fw-thrower { cursor: copy; }
+/* угостили: прохожий останавливается и прыгает от радости */
+.fw-walker.fw-fed { animation-play-state: paused; }
+.fw-walker.fw-fed svg, .fw-thrower.fw-fed svg { animation: fw-cheer .3s ease-in-out 8 alternate; }
+.fw-thrower.fw-fed { animation-play-state: paused; }
+@keyframes fw-cheer { from { translate: 0 0; } to { translate: 0 -16%; } }

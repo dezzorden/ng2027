@@ -168,13 +168,14 @@ function CarriedTree() {
 }
 
 /** Слоник идёт через ярмарку перед ларьками: перемещение и шаг — CSS-анимации. */
-function Walker({ w, y }) {
+function Walker({ w, y, i }) {
   const width = ART_W * WALK_SCALE;
   const travel = ((1200 + width * 2 + 120) / width) * 100; // в % от ширины самого слоника
   const startX = w.dir > 0 ? -width - 60 : 1200 + 60;
   return (
     <div
       className="fw-walker"
+      data-drop={`wk-${i}`}
       style={{ ...place(startX, y - ART_H * WALK_SCALE, width, ART_H * WALK_SCALE), '--travel': `${w.dir * travel}%`, animationDuration: `${w.dur}s`, animationDelay: `${w.delay}s` }}
     >
       <div className="fw-step" style={{ transform: w.dir < 0 ? 'scaleX(-1)' : undefined }}>
@@ -188,8 +189,8 @@ function Walker({ w, y }) {
   );
 }
 
-/** Двое слоников на снегу за колесом кидаются снежками. */
-function SnowballFight() {
+/** Двое слоников на снегу за колесом кидаются снежками — слой под колесом. */
+export function SnowballFight() {
   const s = 0.3;
   const w = ART_W * s;
   const h = ART_H * s;
@@ -197,13 +198,13 @@ function SnowballFight() {
   const bx = 186;
   const y = 532;
   return (
-    <>
-      <div className="fw-thrower a" style={place(ax - w / 2, y - h, w, h)}>
+    <div className="fair-people" aria-hidden>
+      <div className="fw-thrower a" data-drop="sb-a" style={place(ax - w / 2, y - h, w, h)}>
         <svg viewBox={POSE_VIEW.wave}>
           <ElephantArt pose="wave" look={LOOKS[4]} scarf="#8bc34a" hold="none" waving={false} />
         </svg>
       </div>
-      <div className="fw-thrower b" style={place(bx - w / 2, y - h, w, h)}>
+      <div className="fw-thrower b" data-drop="sb-b" style={place(bx - w / 2, y - h, w, h)}>
         <svg viewBox={POSE_VIEW.wave} style={{ transform: 'scaleX(-1)' }}>
           <ElephantArt pose="wave" look={LOOKS[2]} scarf="#b388ff" hold="none" waving={false} />
         </svg>
@@ -213,17 +214,16 @@ function SnowballFight() {
       </div>
       <i className="fw-puff a" style={place(bx - 18, y - h * 0.7, 20, 20)} />
       <i className="fw-puff b" style={place(ax - 2, y - h * 0.7, 20, 20)} />
-    </>
+    </div>
   );
 }
 
-/** Прохожие и снежки — HTML-слой внутри сцены, между ларьками и катком. */
+/** Прохожие — HTML-слой внутри сцены, между ларьками и катком. Им можно отдать покупку. */
 export function FairPeople() {
   return (
     <div className="fair-people" aria-hidden>
-      <SnowballFight />
       {WALKERS.map((w, i) => (
-        <Walker key={i} w={w} y={612 + i * 5} />
+        <Walker key={i} i={i} w={w} y={612 + i * 5} />
       ))}
     </div>
   );

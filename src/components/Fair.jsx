@@ -5,8 +5,8 @@ import { WebTechTree } from './WebTechTree.jsx';
 import MagicCursor from './MagicCursor.jsx';
 import Fireworks, { FIRE_AT } from './Fireworks.jsx';
 import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
-import { Confetti, Countdown, Rink, SantaWalk } from './FairLife.jsx';
-import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires } from './FairAmbient.jsx';
+import { Confetti, Countdown, Rink, SantaWalk, ThanksBubble } from './FairLife.jsx';
+import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires, SnowballFight } from './FairAmbient.jsx';
 import {
   CABIN_GIFT,
   GIFTS_TOTAL,
@@ -422,7 +422,15 @@ export default function Fair({ onClose }) {
       });
     } else {
       const id = ++nextId.current;
-      setFed({ key: kind, id, text: thanks(item) });
+      // прохожий и игроки в снежки — HTML-слои: останавливаются и прыгают, облачко — над ними
+      let at;
+      if (kind.startsWith('wk-') || kind.startsWith('sb-')) {
+        const r = target.getBoundingClientRect();
+        at = toScene(r.left + r.width / 2, r.top);
+        target.classList.add('fw-fed');
+        later(() => target.classList.remove('fw-fed'), 2400);
+      }
+      setFed({ key: kind, id, text: thanks(item), at });
       later(() => setFed((f) => (f?.id === id ? null : f)), 2400);
     }
     setBasket((b) => {
@@ -516,6 +524,7 @@ export default function Fair({ onClose }) {
             <WheelSupports />
           </svg>
           <FairBulbs />
+          <SnowballFight />
           <FerrisWheel
             onCabin={onCabin}
             giftCabin={game === 'gifts' && !found.includes('cabin') ? CABIN_GIFT : -1}
@@ -540,7 +549,7 @@ export default function Fair({ onClose }) {
           <FairGlows stalls={STALLS} />
           <FairPeople />
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
-            <Rink />
+            <Rink fed={fed?.key.startsWith('sk-') ? { i: Number(fed.key.slice(3)), id: fed.id, text: fed.text } : null} />
           </svg>
           <svg className="fair-layer" viewBox="0 0 1200 700">
             {BUYERS.map((b, i) => (
@@ -584,6 +593,11 @@ export default function Fair({ onClose }) {
                   </g>
                 </g>
               ))}
+            {fed?.at && (
+              <g key={fed.id} transform={`translate(${Math.min(Math.max(fed.at[0], 130), 1070)} ${fed.at[1] - 4})`}>
+                <ThanksBubble text={fed.text} />
+              </g>
+            )}
             {game === 'gifts' && <HiddenGifts layer="front" found={found} onFind={onFind} />}
             {game === 'tir' && <TirScene tir={tir} />}
             {effects.map((f) => <Confetti key={f.id} x={f.x} y={f.y} />)}
