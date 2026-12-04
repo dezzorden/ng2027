@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { ElephantHead, LOOKS } from './Elephant.jsx';
+import { chooChoo } from '../lib/sfx.js';
 
 // Снег — три слоя (дальний, средний, ближний). Каждый слой — один элемент с узором из снежинок,
 // который сдвигается вниз целиком: браузер двигает 3 слоя на видеокарте вместо 60 отдельных снежинок.
@@ -130,10 +131,19 @@ const WAGONS = [
   ['#b5179e', [['#2a9d8f', 12, 18], ['#e63946', 30, 12]]],
 ];
 
-/** Паровозик Деда Мороза: машинист-слоник в шапке и вагончики с подарками. */
+/** Паровозик Деда Мороза: машинист-слоник в шапке и вагончики с подарками.
+ *  Нажатие — негромкое «чух-чух» и клуб дыма побольше. */
 function Train() {
+  const ref = useRef(null);
+  const toot = () => {
+    chooChoo();
+    const el = ref.current;
+    el.classList.remove('toot');
+    void el.offsetWidth; // перезапуск анимации дыма при повторном нажатии
+    el.classList.add('toot');
+  };
   return (
-    <div className="train" aria-hidden>
+    <div className="train" ref={ref} onClick={toot} onAnimationEnd={(e) => e.animationName === 'toot-puff' && ref.current.classList.remove('toot')} aria-hidden>
       <svg viewBox="0 0 330 92">
         <g className="train-smoke">
           <circle cx="282" cy="18" r="7" /><circle cx="270" cy="10" r="5" /><circle cx="258" cy="5" r="3.5" />

@@ -72,6 +72,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 /* паровозик Деда Мороза: проезжает раз в минуту */
 .train { position: absolute; bottom: calc(clamp(80px, 12vw, 170px) * .08); left: 0; width: 230px; animation: train 60s linear infinite; animation-delay: 4s; transform: translateX(-260px); }
 .train svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* паровозик нажимается: «чух-чух» и большой клуб дыма */
+.train { pointer-events: auto; cursor: pointer; }
+.train-smoke { transform-box: fill-box; transform-origin: 50% 100%; }
+.train.toot .train-smoke { animation: toot-puff .9s ease-out; }
+@keyframes toot-puff { 30% { transform: scale(1.9) translateY(-4px); } }
 @keyframes train { 0% { transform: translateX(-260px); } 40%, 100% { transform: translateX(calc(100vw + 20px)); } }
 .wheel { transform-origin: 0 0; animation: wheel .6s linear infinite; }
 /* рельсы на снежной насыпи: верх рельса — на уровне низа колёс */
@@ -707,6 +712,9 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 /* руки и ладошки вращаются и тянутся вокруг ног слоника — точки (0, 0) */
 .sf-arm { transform-origin: 50% 90.909%; }
 .sfall-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; justify-content: space-between; padding: 14px clamp(16px, 4vw, 40px); }
+/* пустые места шапки пропускают нажатия к звезде и созвездию */
+.sfall-head { pointer-events: none; }
+.sfall-head h2, .sfall-source, .sfall-note, .sfall-head > button { pointer-events: auto; }
 .sfall-head h2 { margin: 0 0 8px; color: var(--gold); font-size: clamp(24px, 4vw, 40px); text-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
 .sfall-source { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14, 30, 62, .85); border: 1px solid var(--border); }
 .sfall-source button { white-space: nowrap; padding: 7px 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
@@ -719,4 +727,55 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .sfall .fair-stage { left: 50%; transform: translateX(-50%); }
 }
 @media (max-width: 560px) { .sfall-source button { padding: 6px 10px; font-size: 13px; } }
+/* сюрпризы снегопада */
+.sfall-hint { margin: 8px 0 0; color: rgba(255, 255, 255, .75); font-size: 13px; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+.sf-dancer { cursor: pointer; }
+.sf-star-btn { position: absolute; left: 45.4%; top: 2.6%; width: 9.2%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.sf-wish {
+  display: none; position: absolute; left: 0; top: 0; padding: 6px 12px; border-radius: 14px; white-space: nowrap; pointer-events: none;
+  background: #fff; color: #3b2a07; font-weight: 800; font-size: clamp(12px, 1.3cqw, 17px); box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+.sf-wish::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.sfall-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* в праздник гирлянда мигает быстро — меняется только прозрачность слоёв */
+.sfall.party .sf-lamps { animation: party-blink .36s steps(1) infinite; }
+.sfall.party .sf-lamps1 { animation-delay: .12s; }
+.sfall.party .sf-lamps2 { animation-delay: .24s; }
+@keyframes party-blink { 50% { opacity: .2; } }
+
+.sf-const {
+  position: absolute; right: 8%; top: 24%; width: clamp(130px, 15vw, 230px); padding: 0; border: 0; background: none; cursor: pointer;
+  color: #fff; font: inherit;
+}
+.sf-const svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sf-const-line { stroke: rgba(200, 220, 255, .28); stroke-width: .8; stroke-linecap: round; }
+.sf-const-star { fill: #fff; }
+.sf-const-eye { fill: #fff6c8; }
+.sf-const:hover .sf-const-line, .sf-const:focus-visible .sf-const-line { stroke: rgba(200, 220, 255, .55); }
+.sf-const.lit svg { animation: const-hop .9s ease-out; }
+.sf-const.lit .sf-const-line { stroke: #ffe58a; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: const-draw .35s ease-out forwards; }
+.sf-const.lit .sf-const-star { fill: #fff3b0; filter: drop-shadow(0 0 3px #ffe58a); }
+@keyframes const-draw { to { stroke-dashoffset: 0; } }
+@keyframes const-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-10%) rotate(-4deg); } 60% { transform: translateY(2%) rotate(1deg); } }
+.sf-const-cap {
+  position: absolute; left: 50%; top: 100%; margin-top: 6px; transform: translateX(-50%); white-space: nowrap;
+  color: #ffe58a; font-weight: 700; font-size: 13px; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); animation: cap-in .4s ease;
+}
+@keyframes cap-in { from { opacity: 0; } }
+/* падающая звезда из хобота: летит влево-вниз, а на вертикальном экране — вправо-вниз */
+.sf-meteor {
+  position: absolute; left: 9%; top: 76%; width: 110px; height: 2px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); transform-origin: 0 50%;
+  --ang: 158deg; animation: meteor 1.3s ease-in forwards;
+}
+@keyframes meteor {
+  from { transform: rotate(var(--ang)) translateX(0); opacity: 1; }
+  to { transform: rotate(var(--ang)) translateX(55vw); opacity: 0; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .sf-const { right: auto; left: 3vw; top: 35vh; width: 30vw; }
+  .sf-meteor { --ang: 24deg; }
+  .sf-const-cap { left: 0; transform: none; white-space: normal; width: 40vw; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .sf-const.lit svg, .sf-meteor, .sfall.party .sf-lamps { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .sfall-star-glow { animation: none; } }

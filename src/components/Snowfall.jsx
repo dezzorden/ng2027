@@ -3,7 +3,10 @@ import { useGallery } from '../hooks/useStore.js';
 import { isMine } from '../lib/db.js';
 import { buildSnowflakeSvg, randomCuts } from '../lib/snowflake.js';
 import { svgToDataUrl } from '../lib/svg.js';
+import { celebrate } from '../lib/celebrate.js';
+import { boop, chime } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
+import Fireworks from './Fireworks.jsx';
 
 // «Мой снегопад»: слоники водят хоровод вокруг большой ёлки с гирляндой, а сверху падают
 // снежинки из галереи — свои или всех (выбор хранится в куки).
@@ -335,6 +338,17 @@ const pctY = (v) => `${((v / BOX.h) * 100).toFixed(2)}%`;
 // свечение звезды — под ёлкой: над ней оно заставляет видеокарту пересобирать все верхние слои каждый кадр
 const Z = { back: 10, glow: 199, tree: 200, front: 300 };
 const ARM = 30; // длина нарисованной руки; к соседу её растягивают
+const HOP_MS = 650; // прыжок слоника по нажатию
+const WISHES = [
+  'С Новым годом!',
+  'Пусть сбудутся мечты!',
+  'Мандаринов побольше!',
+  'Обнимашки всем!',
+  'Чудес и снега!',
+  'Пусть код собирается с первого раза!',
+  'Тёплых вечеров с какао!',
+  'Ура, праздник!',
+];
 
 /** Слоник для хоровода, смотрит вправо. */
 function Dancer({ i, refs }) {
@@ -343,7 +357,7 @@ function Dancer({ i, refs }) {
     (refs.current[i] ??= {})[key] = el;
   };
   return (
-    <div className="sf-dancer" ref={set('root')} style={toneStyle(look.tone)}>
+    <div className="sf-dancer" ref={set('root')} style={toneStyle(look.tone)} onClick={() => refs.current.poke?.(i)}>
       <svg viewBox={VIEW}>
         <ellipse cx="0" cy="1" rx="22" ry="5" fill="rgba(0,0,0,.2)" />
         <path d="M-19 -34q-9 4 -8 14" fill="none" style={{ stroke: 'var(--ep-dark)' }} strokeWidth="3" strokeLinecap="round" />
@@ -381,6 +395,7 @@ function Dancer({ i, refs }) {
 function useRoundDance(refs) {
   useEffect(() => {
     const place = (t) => {
+      const now = performance.now();
       const angle = (t / LAP) * Math.PI * 2;
       const st = DANCERS_STATE.map((_, i) => {
         const a = angle + (i / DANCERS) * Math.PI * 2;
@@ -388,7 +403,10 @@ function useRoundDance(refs) {
         const s = 1.1 + 0.4 * depth;
         const p = (t / 1000) * STEP * Math.PI + i * 1.3;
         const bob = Math.abs(Math.sin(p)) * 3 * s;
-        return { s, p, front: Math.sin(a) > 0, x: RING.cx + RING.rx * Math.cos(a), y: RING.cy + RING.ry * Math.sin(a) - bob };
+        const hop = refs.current.hops?.[i];
+        const k = hop ? (now - hop) / HOP_MS : 1;
+        const jump = k >= 0 && k < 1 ? Math.sin(Math.PI * k) * 34 * s : 0;
+        return { s, p, front: Math.sin(a) > 0, x: RING.cx + RING.rx * Math.cos(a), y: RING.cy + RING.ry * Math.sin(a) - bob - jump };
       });
       // руки встречаются посередине между плечами соседей
       const shoulder = (d, toward) => [d.x + Math.sign(toward - d.x || 1) * SHOULDER[0] * d.s, d.y + SHOULDER[1] * d.s];
@@ -421,6 +439,16 @@ function useRoundDance(refs) {
           el[`hand${k}`].style.transform = `translate(${pctX(hx)}, ${pctY(hy)})`;
         });
       });
+      const w = refs.current.wish;
+      if (w?.until) {
+        if (now > w.until) {
+          w.el.style.display = 'none';
+          w.until = 0;
+        } else {
+          const d = st[w.i];
+          w.el.style.transform = `translate(${(d.x / 12).toFixed(3)}cqw, ${((d.y - 112 * d.s) / 12).toFixed(3)}cqw) translate(-50%, -100%)`;
+        }
+      }
     };
     place(0);
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -542,11 +570,80 @@ const FlakeLayer = memo(function FlakeLayer({ urls }) {
 
 const SKY_STARS = Array.from({ length: 70 }, (_, i) => [(i * 211) % 1200, (i * 89) % 380, 0.7 + ((i * 7) % 5) / 4]);
 
+// ---------- созвездие Слоника ----------
+// Слоник смотрит влево: хобот, голова с ухом, спина, хвостик, ноги. Глаз — самая яркая звезда.
+const C_STARS = [
+  [14, 60, 1.6], [8, 45, 1.8], [16, 29, 2], [31, 14, 2.2], [58, 16, 2.4], [91, 20, 2.2], [106, 35, 2],
+  [115, 46, 1.4], [102, 66, 1.8], [88, 51, 1.6], [57, 51, 1.6], [45, 68, 1.8], [30, 44, 1.6], [50, 36, 1.5],
+];
+const C_EYE = [38, 25];
+const C_LINES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [6, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 1], [3, 13], [13, 4]];
+
+/** Созвездие: нажатие зажигает линии одну за другой, слоник подпрыгивает и пускает падающую звезду. */
+function Constellation({ onLit }) {
+  const [burst, setBurst] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const click = () => {
+    setBurst((n) => n + 1);
+    chime();
+    onLit();
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setBurst(0), 4200);
+  };
+  return (
+    <button type="button" className={`sf-const${burst ? ' lit' : ''}`} onClick={click} aria-label="Созвездие Слоника">
+      <svg viewBox="0 0 122 76" key={burst} aria-hidden>
+        {C_LINES.map(([a, b], i) => (
+          <line key={i} className="sf-const-line" x1={C_STARS[a][0]} y1={C_STARS[a][1]} x2={C_STARS[b][0]} y2={C_STARS[b][1]} pathLength="1" style={{ animationDelay: `${i * 0.07}s` }} />
+        ))}
+        {C_STARS.map(([x, y, r], i) => (
+          <circle key={i} className="sf-const-star" cx={x} cy={y} r={r} />
+        ))}
+        <circle className="sf-const-star sf-const-eye" cx={C_EYE[0]} cy={C_EYE[1]} r="2.6" />
+      </svg>
+      {burst > 0 && <span key={`m${burst}`} className="sf-meteor" aria-hidden />}
+      {burst > 0 && <span className="sf-const-cap">Созвездие Слоника — загадай желание ✨</span>}
+    </button>
+  );
+}
+
 export default function Snowfall({ onClose }) {
   const [source, setSource] = useState(readSource);
   const { urls, mine, all, loading } = useFlakeUrls(source);
   const refs = useRef([]);
   useRoundDance(refs);
+  const [party, setParty] = useState(0);
+  const partyTimer = useRef(0);
+  useEffect(() => () => clearTimeout(partyTimer.current), []);
+  const hopAll = () => {
+    const now = performance.now();
+    const hops = (refs.current.hops ??= {});
+    DANCERS_STATE.forEach((_, i) => (hops[i] = now + i * 70));
+  };
+  // слоник по нажатию прыгает и говорит пожелание
+  refs.current.poke = (i) => {
+    const r = refs.current;
+    (r.hops ??= {})[i] = performance.now();
+    r.wishN = ((r.wishN ?? -1) + 1) % WISHES.length;
+    const w = r.wish;
+    if (w?.el) {
+      w.el.textContent = WISHES[r.wishN];
+      w.i = i;
+      w.until = performance.now() + 2600;
+      w.el.style.display = 'block';
+    }
+    boop();
+  };
+  // звезда на ёлке: салют, гирлянда мигает быстрее, все слоники подпрыгивают
+  refs.current.star = () => {
+    celebrate();
+    chime();
+    hopAll();
+    setParty((n) => n + 1);
+    clearTimeout(partyTimer.current);
+    partyTimer.current = setTimeout(() => setParty(0), 4000);
+  };
   // сцена не зависит от переключателя и галереи — собираем её один раз, иначе каждое нажатие
   // заново проходит по сотням элементов ёлки и слоников и анимация замирает
   const scene = useMemo(
@@ -580,6 +677,8 @@ export default function Snowfall({ onClose }) {
           <TreeDecor />
         </svg>
         <div className="sfall-star-glow" style={{ zIndex: Z.glow }} aria-hidden />
+        <button type="button" className="sf-star-btn" style={{ zIndex: Z.front + 200 }} onClick={() => refs.current.star?.()} aria-label="Зажечь звезду" />
+        <div className="sf-wish" ref={(el) => ((refs.current.wish ??= {}).el = el)} style={{ zIndex: Z.front + 300 }} aria-live="polite" />
       </div>
     ),
     [refs]
@@ -599,8 +698,10 @@ export default function Snowfall({ onClose }) {
   const noAll = source === 'all' && !loading && !all;
 
   return (
-    <div className="sfall" role="dialog" aria-modal="true" aria-label="Мой снегопад">
+    <div className={`sfall${party ? ' party' : ''}`} role="dialog" aria-modal="true" aria-label="Мой снегопад">
       {scene}
+      <Constellation onLit={hopAll} />
+      <Fireworks className="sfall-fireworks" />
       <FlakeLayer urls={urls} />
       <div className="sfall-head">
         <div>
@@ -615,6 +716,7 @@ export default function Snowfall({ onClose }) {
               </button>
             ))}
           </div>
+          <p className="sfall-hint">Нажми на звезду, слоников и созвездие ✨</p>
           {(noMine || noAll) && (
             <p className="sfall-note">
               {noMine ? 'У тебя пока нет снежинок в галерее — падают случайные. ' : 'В галерее пока нет снежинок — падают случайные. '}
