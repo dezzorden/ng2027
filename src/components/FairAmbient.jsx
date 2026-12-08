@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, LOOKS, POSE_VIEW } from './Elephant.jsx';
 import { Aurora } from './SnowfallFun.jsx';
 
@@ -23,7 +23,7 @@ const FLAKES = Array.from({ length: 56 }, (_, i) => ({
 }));
 
 /** Снег поверх ярмарки; раз в 12–20 с налетает порыв ветра и снег косит в сторону. */
-export function FairSnow({ hidden }) {
+function FairSnowImpl({ hidden }) {
   const wind = useRef(null);
   useEffect(() => {
     if (reduceMotion()) return undefined;
@@ -82,7 +82,7 @@ const BULBS = WIRES.flatMap(([a, c, b, n]) => string(a, c, b, n));
 const LAMPS = [14, 462];
 
 /** Провода и столбы фонарей — неподвижная часть, рисуется внутри SVG сцены. */
-export function FairWires() {
+function FairWiresImpl() {
   return (
     <g aria-hidden>
       {WIRES.map(([[x0, y0], [cx, cy], [x1, y1]], i) => (
@@ -103,7 +103,7 @@ export function FairWires() {
 }
 
 /** Лампочки: три слоя по очереди гаснут — по гирлянде бежит волна. */
-export function FairBulbs() {
+function FairBulbsImpl() {
   return [0, 1, 2].map((g) => (
     <svg key={g} className={`fair-layer fair-live fair-bulbs fair-bulbs${g}`} viewBox="0 0 1200 700" aria-hidden>
       {BULBS.map(([x, y], i) =>
@@ -120,7 +120,7 @@ export function FairBulbs() {
 }
 
 /** Тёплые ореолы: у фонарей и у окошек ларьков. HTML-слой поверх сцены. */
-export function FairGlows({ stalls }) {
+function FairGlowsImpl({ stalls }) {
   return (
     <div className="fair-glows" aria-hidden>
       {LAMPS.map((x, i) => (
@@ -190,7 +190,7 @@ function Walker({ w, y, i }) {
 }
 
 /** Двое слоников на снегу за колесом кидаются снежками — слой под колесом. */
-export function SnowballFight() {
+function SnowballFightImpl() {
   const s = 0.3;
   const w = ART_W * s;
   const h = ART_H * s;
@@ -219,7 +219,7 @@ export function SnowballFight() {
 }
 
 /** Прохожие — HTML-слой внутри сцены, между ларьками и катком. Им можно отдать покупку. */
-export function FairPeople() {
+function FairPeopleImpl() {
   return (
     <div className="fair-people" aria-hidden>
       {WALKERS.map((w, i) => (
@@ -231,9 +231,12 @@ export function FairPeople() {
 
 // ---------- небо: падающие звёзды и северное сияние ----------
 
-export function FairSky() {
+/** calm — пока над ярмаркой НЛО: новое сияние не начинается, а идущее плавно гаснет. */
+function FairSkyImpl({ calm = false }) {
   const [meteor, setMeteor] = useState(null);
   const [aurora, setAurora] = useState(0);
+  const calmRef = useRef(calm);
+  calmRef.current = calm;
   useEffect(() => {
     if (reduceMotion()) return undefined;
     const timers = [];
@@ -243,6 +246,7 @@ export function FairSky() {
       later(7000 + Math.random() * 8000, shoot);
     };
     const glow = () => {
+      if (calmRef.current) return later(5000, glow); // НЛО ещё здесь — сияние попозже
       setAurora((n) => n + 1);
       later(10000, () => setAurora(0));
       later(40000 + Math.random() * 20000, glow);
@@ -253,8 +257,19 @@ export function FairSky() {
   }, []);
   return (
     <>
-      <Aurora run={aurora} />
+      <div className={`fair-sky-fx${calm ? ' calm' : ''}`}>
+        <Aurora run={aurora} />
+      </div>
       {meteor && <i key={meteor.id} className="fair-meteor" style={{ left: `${meteor.left}%`, top: `${meteor.top}%` }} aria-hidden />}
     </>
   );
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export const FairSnow = memo(FairSnowImpl);
+export const FairWires = memo(FairWiresImpl);
+export const FairBulbs = memo(FairBulbsImpl);
+export const FairGlows = memo(FairGlowsImpl);
+export const SnowballFight = memo(SnowballFightImpl);
+export const FairPeople = memo(FairPeopleImpl);
+export const FairSky = memo(FairSkyImpl);

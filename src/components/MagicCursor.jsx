@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 // Волшебный шлейф за мышкой: на ярмарке — разноцветные звёздочки, в снегопаде — снежинки.
 // Сам курсор задаёт CSS (.fair / .sfall), здесь только искорки. Только для мыши:
@@ -12,7 +12,7 @@ const POOL = 32;
 const STEP = 14; // искорка не чаще, чем через столько пикселей пути
 const BURST = 10;
 
-export default function MagicCursor({ theme }) {
+function MagicCursor({ theme }) {
   const box = useRef(null);
   useEffect(() => {
     const root = box.current;
@@ -71,3 +71,6 @@ export default function MagicCursor({ theme }) {
   }, [theme]);
   return <div ref={box} className="magic-trail" aria-hidden />;
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export default memo(MagicCursor);

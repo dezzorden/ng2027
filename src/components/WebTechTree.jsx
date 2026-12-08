@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ElephantArt, LOOKS } from './Elephant.jsx';
+import { memoData } from '../lib/memo.js';
 
 // Ёлка с флажками «WEB / TECH / DEPARTMENT» и мигающей гирляндой.
 // Координаты: центр ствола — x=0, низ — y=0, высота ≈ 200.
@@ -54,7 +55,7 @@ function Bunting({ text, y, step, w, font }) {
 }
 
 /** onStar — нажатие на звезду (на ярмарке: загадать желание); lit — номер вспышки, >0 — гирлянда горит ярко. */
-export function WebTechTree({ onStar, lit = 0 }) {
+function WebTechTreeImpl({ onStar, lit = 0 }) {
   const tiers = [
     [-196, 60, 62],
     [-160, 92, 70],
@@ -155,3 +156,6 @@ export default function RoundDance({ className = '' }) {
     </div>
   );
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export const WebTechTree = memoData(WebTechTreeImpl);

@@ -1209,3 +1209,125 @@ body:has(.player.is-playing) .stand-art { display: none; }
 .modal-actions.center { justify-content: center; }
 .work-btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
 .work-btn svg { width: 26px; height: 22px; overflow: visible; flex: none; }
+
+/* ---------- ярмарка: пасхалка с НЛО (FairUfo.jsx) ----------
+   Всё — HTML-блоки, двигаются только transform/opacity: видеокарта, без перерисовки сцены */
+.ufo-layer { position: absolute; inset: 0; pointer-events: none; }
+.ufo-layer > * { position: absolute; }
+
+/* звёздочка: плывёт, мигает, переливается (три точки разных цветов по очереди) */
+.ufo-star { animation: ufo-star-drift 70s linear infinite alternate; will-change: transform; }
+.ufo-star-hit { position: absolute; inset: 0; pointer-events: auto; cursor: pointer; border-radius: 50%; outline: none; }
+.ufo-star-hit i { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+.ufo-star-halo {
+  width: 44%; height: 44%; margin: -22% 0 0 -22%;
+  background: radial-gradient(circle, rgba(200, 255, 190, .8), rgba(125, 226, 255, 0) 70%);
+  animation: ufo-star-blink 1.1s ease-in-out infinite; will-change: transform, opacity;
+}
+.ufo-star-dot { width: 17%; height: 17%; margin: -8.5% 0 0 -8.5%; opacity: 0; animation: ufo-star-dot 2.4s linear infinite; box-shadow: 0 0 6px currentColor; }
+.ufo-star-dot.c0 { background: #7dff6a; color: #7dff6a; }
+.ufo-star-dot.c1 { background: #7de2ff; color: #7de2ff; animation-delay: -1.6s; }
+.ufo-star-dot.c2 { background: #ff8fab; color: #ff8fab; animation-delay: -.8s; }
+/* сцена x 520…980, y 140…250 (в % от размера звёздочки 44) */
+@keyframes ufo-star-drift {
+  0% { transform: translate(0, 91%); }
+  25% { transform: translate(250%, 0); }
+  50% { transform: translate(500%, 205%); }
+  75% { transform: translate(750%, 45%); }
+  100% { transform: translate(1000%, 159%); }
+}
+@keyframes ufo-star-dot { 0%, 40% { opacity: 1; } 33.4%, 100% { opacity: 0; } }
+@keyframes ufo-star-blink { 0%, 100% { transform: scale(.7); opacity: .35; } 50% { transform: scale(1.5); opacity: .9; } }
+
+/* тарелка */
+.ufo-fly { will-change: transform; }
+.ufo-fly svg { width: 100%; height: 100%; overflow: visible; }
+.ufo-fly.in { animation: ufo-in 1.6s cubic-bezier(.2, .7, .3, 1) both; }
+.ufo-fly.out { animation: ufo-out 2s cubic-bezier(.5, 0, .8, .4) both; }
+@keyframes ufo-in { from { transform: translate(-543%, -630%) rotate(-14deg) scale(.4); } to { transform: none; } }
+@keyframes ufo-out {
+  0% { transform: none; }
+  25% { transform: translate(43%, -100%) rotate(10deg); }
+  50% { transform: translate(-29%, -250%) rotate(-12deg) scale(.8); }
+  100% { transform: translate(586%, -870%) rotate(16deg) scale(.3); }
+}
+.ufo-bob { animation: ufo-bob 1.2s ease-in-out infinite; will-change: transform; }
+@keyframes ufo-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10%) rotate(2deg); } }
+.ufo-lights {
+  position: absolute; left: 10%; right: 10%; top: 55%; height: 30%; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 245, 160, .9), rgba(255, 245, 160, 0) 70%);
+  animation: ufo-lights .5s steps(2) infinite; will-change: opacity;
+}
+@keyframes ufo-lights { from { opacity: .2; } to { opacity: 1; } }
+
+/* луч: трапеция из градиента, раскрывается вниз */
+.ufo-beam {
+  background: linear-gradient(rgba(201, 255, 176, .75), rgba(201, 255, 176, .12));
+  clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%);
+  opacity: 0; transform: scaleY(0); transform-origin: 50% 0; transition: opacity .4s, transform .5s ease-out; will-change: transform, opacity;
+}
+.ufo-beam.on { opacity: 1; transform: none; }
+
+/* похищенный слоник (HTML-копия, настоящий в сцене спрятан) */
+.ufo-away { visibility: hidden; pointer-events: none; }
+.ufo-fella { will-change: transform; }
+.ufo-fella > div { width: 100%; height: 100%; }
+.ufo-fella svg { width: 100%; height: 100%; overflow: visible; }
+.ufo-fella.beam { transform-origin: 50% 97%; animation: ufo-lift 2.3s ease-in both; }
+@keyframes ufo-lift {
+  0% { transform: none; }
+  15% { transform: translateY(-11%) rotate(-6deg); }
+  100% { transform: translateY(-245%) rotate(20deg) scale(.3); opacity: 0; }
+}
+.ufo-fella.back { animation: ufo-walk linear both; }
+@keyframes ufo-walk { from { transform: translateX(var(--from)); } to { transform: none; } }
+.ufo-wobble { transform-origin: 50% 97%; animation: ufo-wobble 1.3s ease-in-out infinite; will-change: transform; }
+@keyframes ufo-wobble {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(-11deg) translateY(-3%); }
+  30% { transform: rotate(5deg); }
+  45% { transform: rotate(-3deg) translateY(-6%); }
+  62% { transform: rotate(13deg) translateX(4%); }
+  80% { transform: rotate(-7deg) translateY(-2%); }
+}
+/* орбита: квадрат над головой (голова в рисунке — круг с центром 96,72 из 190×182), сплющен в эллипс;
+   звёздочки стоят по кругу через 120°, сам круг вращается, а звёздочки поворачиваются обратно — остаются ровными */
+.ufo-wobble { position: relative; }
+.ufo-dizzy { position: absolute; left: 33%; top: -4%; width: 35%; aspect-ratio: 1; transform: scaleY(.38); pointer-events: none; }
+.ufo-dizzy-spin { position: absolute; inset: 0; animation: ufo-dizzy 1.4s linear infinite; will-change: transform; }
+.ufo-dizzy-spin i { position: absolute; inset: 0; transform: rotate(var(--a)); }
+.ufo-dizzy-spin b {
+  position: absolute; left: 100%; top: 50%; font-weight: 400; line-height: 1; color: #ffd23f;
+  font-size: clamp(9px, 1.15vw, 18px); text-shadow: 0 0 4px rgba(255, 210, 63, .8);
+  animation: ufo-dizzy-back 1.4s linear infinite;
+}
+@keyframes ufo-dizzy { to { transform: rotate(360deg); } }
+@keyframes ufo-dizzy-back {
+  from { transform: translate(-50%, -50%) rotate(calc(-1 * var(--a))) scaleY(2.63); }
+  to { transform: translate(-50%, -50%) rotate(calc(-1 * var(--a) - 360deg)) scaleY(2.63); }
+}
+
+/* подарок от НЛО */
+.ufo-gift { transform-origin: 50% 100%; animation: ufo-gift-drop 1.1s cubic-bezier(.4, 0, .6, 1) both; will-change: transform; }
+.ufo-gift svg { width: 100%; height: 100%; overflow: visible; pointer-events: visiblePainted; cursor: pointer; outline: none; animation: ufo-gift-hop 2.4s ease-in-out 1.6s infinite; transform-origin: 50% 100%; }
+@keyframes ufo-gift-drop {
+  0% { transform: translateY(-470%) rotate(-20deg); opacity: 0; }
+  10% { opacity: 1; }
+  70% { transform: translateY(0) rotate(6deg); }
+  82% { transform: translateY(-40%) rotate(-4deg); }
+  100% { transform: none; }
+}
+@keyframes ufo-gift-hop { 0%, 80%, 100% { transform: none; } 88% { transform: translateY(-18%) rotate(-6deg); } }
+
+/* пока НЛО в небе — сияние плавно гаснет и потом возвращается */
+.fair-sky-fx { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.2s ease; }
+.fair-sky-fx.calm { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ufo-star, .ufo-star-halo, .ufo-star-dot, .ufo-bob, .ufo-lights, .ufo-wobble, .ufo-dizzy-spin, .ufo-dizzy-spin b, .ufo-gift, .ufo-gift svg { animation: none; }
+  .ufo-star-dot.c0 { opacity: 1; }
+}
+
+/* танцы без музыки стоят на паузе: спрятанные танцоры иначе всё равно анимируются и перерисовывают слой слоников */
+.dance-art *, .dance-notes text { animation-play-state: paused; }
+body:has(.player.is-playing) .dance-art *, body:has(.player.is-playing) .dance-notes text { animation-play-state: running; }

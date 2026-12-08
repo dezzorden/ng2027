@@ -1,7 +1,7 @@
 // Слоник-талисман (как на открытках WebTech): красный, с большими розовыми ушами, шарфом и хвостиком.
 // pose: 'paint' — красит картину на мольберте, 'cut' — вырезает снежинку, 'wave' — машет и держит подарок.
 // Нажатие на слоника показывает подсказку; при событии «celebrate» (сохранили работу) он прыгает от радости.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CELEBRATE } from '../lib/celebrate.js';
 
 // Цвета тела задаются CSS-переменными — у каждого слоника свой оттенок (см. TONES).
@@ -353,7 +353,7 @@ const POSES = { paint: Paint, cut: Cut, wave: Wave };
 export const POSE_VIEW = { paint: '0 0 250 182', cut: '0 0 210 182', wave: '0 0 190 182' };
 
 /** Слоник для вставки в другую SVG-сцену (координаты как во viewBox позы). */
-export function ElephantArt({ pose = 'wave', look = {}, ...props }) {
+function ElephantArtImpl({ pose = 'wave', look = {}, ...props }) {
   const Pose = POSES[pose];
   return (
     <g style={toneStyle(look.tone)}>
@@ -363,7 +363,7 @@ export function ElephantArt({ pose = 'wave', look = {}, ...props }) {
 }
 
 /** Голова слоника (центр в 0,0, радиус ≈ 20) — для кабинок, паровозика и т. п. */
-export function ElephantHead({ hat, scarf = '#6c4bd1', flip = false, look = {} }) {
+function ElephantHeadImpl({ hat, scarf = '#6c4bd1', flip = false, look = {} }) {
   const kind = hat === true ? 'santa' : hat || look.hat;
   const c = look.hatColor;
   const eyes = look.eyes || 'open';
@@ -514,3 +514,7 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
     </div>
   );
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export const ElephantArt = memo(ElephantArtImpl);
+export const ElephantHead = memo(ElephantHeadImpl);

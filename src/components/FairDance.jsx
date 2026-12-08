@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ElephantHead, toneStyle } from './Elephant.jsx';
 
 // Слоник-танцор для ярмарки: собран из частей (ноги, туловище, голова, руки), каждую двигает CSS.
@@ -27,7 +28,7 @@ function Leg({ side, boot }) {
   );
 }
 
-export function DanceFella({ look, scarf, scale = 1.75 }) {
+function DanceFellaImpl({ look, scarf, scale = 1.75 }) {
   return (
     <g transform={`scale(${scale})`} style={toneStyle(look.tone)}>
       <ellipse cx="0" cy="1" rx="22" ry="4" fill="rgba(0, 0, 0, .18)" />
@@ -52,3 +53,6 @@ export function DanceFella({ look, scarf, scale = 1.75 }) {
     </g>
   );
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export const DanceFella = memo(DanceFellaImpl);

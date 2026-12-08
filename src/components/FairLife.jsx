@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 
 // Жизнь на ярмарке без кликов: каток, Дед Мороз-слоник, новогодний отсчёт; плюс конфетти для кликов.
@@ -129,7 +129,7 @@ function fallPose(p) {
 }
 
 /** fed — { i, id, text }: кого из конькобежцев угостили; он подпрыгивает, облачко едет за ним. */
-export function Rink({ fed }) {
+function RinkImpl({ fed }) {
   const fedRef = useRef(null);
   if (fed && fedRef.current?.id !== fed.id) fedRef.current = { ...fed, at: performance.now() };
   if (!fed) fedRef.current = null;
@@ -257,8 +257,12 @@ function santaAt(sec, stops) {
   return end > 1340 ? null : { x: end, stop: -1, done: stops.length };
 }
 
-/** buyers — [{x}] слоников, которым он дарит подарки (по пути слева направо). */
-export function SantaWalk({ buyers }) {
+/**
+ * buyers — [{x}] слоников, которым он дарит подарки (по пути слева направо).
+ * posRef — сюда каждый кадр пишется x Деда Мороза (null, когда его нет на сцене);
+ * say — { id, text }: реплика в облачке над ним, идёт вместе с ним.
+ */
+function SantaWalkImpl({ buyers, posRef, say }) {
   const santaRef = useRef(null);
   const giftRef = useRef(null);
   const [st, setSt] = useState({ on: false, walking: true, given: 0, flying: false });
@@ -267,6 +271,7 @@ export function SantaWalk({ buyers }) {
   useFrame((t) => {
     if (!t) return; // при «уменьшении движения» Дед Мороз не выходит
     const s = santaAt(t / 1000, buyers.map((b) => b.x - 86));
+    if (posRef) posRef.current = s ? s.x : null;
     const flying = Boolean(s && s.stop >= 0 && s.into < 0.55);
     const next = s
       ? { on: true, walking: s.stop < 0, given: s.stop >= 0 && !flying ? s.stop + 1 : s.done, flying }
@@ -315,6 +320,11 @@ export function SantaWalk({ buyers }) {
             <circle cx="2" cy="-30" r="2.5" fill="#fff" />
           </g>
         </FellaArt>
+        {say && (
+          <g key={say.id} transform="translate(0 -205) scale(1.67)">
+            <ThanksBubble text={say.text} />
+          </g>
+        )}
       </g>
       {st.flying && (
         <g ref={giftRef} transform="translate(-100 -100)">
@@ -356,7 +366,7 @@ export function countdownText(now = new Date()) {
 }
 
 /** Арка над ларьками с табличкой-отсчётом. */
-export function Countdown() {
+function CountdownImpl() {
   const [text, setText] = useState(countdownText);
   useEffect(() => {
     const id = setInterval(() => setText(countdownText()), 30000);
@@ -413,3 +423,8 @@ export function Confetti({ x, y }) {
     </g>
   );
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export const Rink = memo(RinkImpl);
+export const SantaWalk = memo(SantaWalkImpl);
+export const Countdown = memo(CountdownImpl);

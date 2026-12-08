@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { CELEBRATE } from '../lib/celebrate.js';
 
 // Запуск ракеты в точку экрана: detail = { x, y } (clientX/Y) или { finale: true } — большой финал.
@@ -12,8 +12,15 @@ const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
  * loop — салют без остановки (для сцены ярмарки); area — доля высоты, где взрываются ракеты.
  * В режиме loop ещё слушает FIRE_AT — ракеты по клику.
  */
-export default function Fireworks({ loop = false, area = 0.45, className = 'fireworks' }) {
+function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused = false }) {
   const ref = useRef(null);
+  // paused — в режиме loop новые ракеты не запускаются (уже летящие догорают); снимаешь — салют снова разгорается
+  const pausedRef = useRef(paused);
+  const wake = useRef(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) wake.current?.();
+  }, [paused]);
 
   useEffect(() => {
     if (reduceMotion()) return undefined;
@@ -53,7 +60,7 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
 
     const tick = (t) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (t < until && t > nextLaunch) {
+      if (t < until && t > nextLaunch && !pausedRef.current) {
         launch();
         nextLaunch = t + (loop ? 700 : 350) + Math.random() * 500;
       }
@@ -81,7 +88,7 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
         ctx.globalAlpha = 1;
         return p.life > 0;
       });
-      if (rockets.length || parts.length || t < until) raf = requestAnimationFrame(tick);
+      if (rockets.length || parts.length || (t < until && !pausedRef.current)) raf = requestAnimationFrame(tick);
       else raf = 0;
     };
 
@@ -97,12 +104,17 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
         for (let i = 0; i < 14; i++) {
           rockets.push({ x: w * (0.06 + (i / 13) * 0.88), y: h + i * 40 * dpr, ty: h * (0.1 + Math.random() * 0.45), color: color(), big: true });
         }
+        if (!raf) raf = requestAnimationFrame(tick);
         return;
       }
       const rect = canvas.getBoundingClientRect();
       const x = (detail.x - rect.left) * dpr;
       const ty = Math.min(Math.max((detail.y - rect.top) * dpr, h * 0.05), h * 0.9);
       rockets.push({ x, y: h, ty, color: color() });
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    wake.current = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
     };
 
     if (loop) {
@@ -120,3 +132,6 @@ export default function Fireworks({ loop = false, area = 0.45, className = 'fire
 
   return <canvas ref={ref} className={className} aria-hidden />;
 }
+
+// перерисовываются, только когда меняются их данные (а не при каждом рендере ярмарки)
+export default memo(Fireworks);

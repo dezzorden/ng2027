@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memoData } from '../lib/memo.js';
 import { createPortal } from 'react-dom';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import { WebTechTree } from './WebTechTree.jsx';
@@ -7,6 +8,7 @@ import Fireworks, { FIRE_AT } from './Fireworks.jsx';
 import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
 import { Confetti, Countdown, Rink, SantaWalk, ThanksBubble } from './FairLife.jsx';
 import { DanceFella } from './FairDance.jsx';
+import { Ufo, UfoFella, UfoGift, UfoStar, UFO_ITEM, UFO_TIMES, UFO_TONES, walkMs } from './FairUfo.jsx';
 import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires, SnowballFight } from './FairAmbient.jsx';
 import {
   CABIN_GIFT,
@@ -98,7 +100,7 @@ function Cabin({ i, x, y, active, onClick, gift, onGift }) {
 }
 
 /** Опоры колеса — в неподвижном заднем слое. */
-function WheelSupports() {
+const WheelSupports = memo(function WheelSupports() {
   const { cx, cy } = WHEEL;
   return (
     <>
@@ -106,10 +108,10 @@ function WheelSupports() {
       <rect x={cx - 120} y="592" width="240" height="14" rx="5" fill="#5a667d" />
     </>
   );
-}
+});
 
 /** Ось колеса — поверх вращающегося обода. */
-function WheelHub() {
+const WheelHub = memo(function WheelHub() {
   const { cx, cy } = WHEEL;
   return (
     <>
@@ -117,9 +119,9 @@ function WheelHub() {
       <circle cx={cx} cy={cy} r="7" className="lamp lamp1" />
     </>
   );
-}
+});
 
-function FerrisWheel({ onCabin, giftCabin, onGift }) {
+const FerrisWheel = memo(function FerrisWheel({ onCabin, giftCabin, onGift }) {
   const [active, setActive] = useState({});
   const timers = useRef({});
   useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
@@ -155,7 +157,7 @@ function FerrisWheel({ onCabin, giftCabin, onGift }) {
       })}
     </div>
   );
-}
+});
 
 const GOODS = {
   gifts: (x) => (
@@ -193,7 +195,7 @@ const GOODS = {
   ),
 };
 
-function Stall({ x, color, sign, goods, seller, sellerLook, chimney, sale, onBuy }) {
+const Stall = memoData(function Stall({ x, color, sign, goods, seller, sellerLook, chimney, sale, onBuy }) {
   const stripes = Array.from({ length: 8 }, (_, k) => k);
   return (
     <g className="stall" {...act(onBuy, `Купить в ларьке «${sign}»`)}>
@@ -253,7 +255,7 @@ function Stall({ x, color, sign, goods, seller, sellerLook, chimney, sale, onBuy
       )}
     </g>
   );
-}
+});
 
 const STALLS = [
   { x: 650, color: '#e63946', sign: 'Подарки', goods: 'gifts', seller: '#2a9d8f', sellerLook: LOOKS[7], items: ['🎁', '🍪', '🍬'] },
@@ -282,7 +284,7 @@ const WISHES = [
 ];
 
 /** Ноты над слоником — видны и плывут вверх, только пока играет музыка (CSS). */
-function DanceNotes() {
+const DanceNotes = memo(function DanceNotes() {
   return (
     <g className="dance-notes" aria-hidden>
       {['♪', '♫', '♪'].map((n, k) => (
@@ -292,7 +294,7 @@ function DanceNotes() {
       ))}
     </g>
   );
-}
+});
 
 const DANCE_ASK = ['Включи музыку — потанцуем! 🎵', 'Эх, сейчас бы музыку… 🎶', 'Нажми ▶ внизу — и я спляшу! 💃'];
 const DANCE_YES = ['Отличная музыка! 💃', 'Танцуем! 🎶', 'Ещё, ещё! 🕺'];
@@ -327,6 +329,7 @@ const FRIENDS = [
   { key: 'el-g', bx: 90, by: 552 },
 ];
 const thanks = (item) => {
+  if (item === UFO_ITEM) return `${item} Ого, с другой планеты! Спасибо!`;
   if (DRINKS.includes(item)) return `${item} Тёпленькое! Спасибо!`;
   if (FOOD.includes(item)) return `${item} Ням-ням! Спасибо!`;
   return `${item} Ура, подарок! Спасибо!`;
@@ -339,6 +342,14 @@ export default function Fair({ onClose }) {
   const [basket, setBasket] = useState(() => load(BASKET_KEY, {}));
   const [selected, setSelected] = useState(null); // выбранная в корзинке покупка
   const [decor, setDecor] = useState(() => load(DECOR_KEY, [])); // игрушки на ёлке
+  const [ufo, setUfo] = useState(null); // { i, phase } — пасхалка с НЛО (FairUfo.jsx)
+  const [ufoGift, setUfoGift] = useState(null); // { id, x } — подарок от НЛО на снегу
+  const [tones, setTones] = useState({});
+  const live = useRef({});
+  const cabinCb = useCallback((el) => live.current.onCabin(el), []);
+  const cabinGiftCb = useCallback((el) => live.current.onFind('cabin', el), []);
+  const santaX = useRef(null); // где сейчас Дед Мороз (пишет SantaWalk)
+  const [santaSay, setSantaSay] = useState(null); // { id, text } — реплика Деда Мороза // слоник → новый оттенок после похищения (до перезагрузки)
   const [fed, setFed] = useState(null); // { key, id, text, ask } — кого угостили (ask — просится танцевать)
   const askN = useRef(-1);
   const [note, setNote] = useState(null); // подсказка над корзинкой
@@ -408,16 +419,18 @@ export default function Fair({ onClose }) {
     setPrize(true);
   }, []);
 
-  const onBuy = (stall) => {
-    const item = stall.items[(Math.random() * stall.items.length) | 0];
-    const id = ++nextId.current;
-    setSales((s) => ({ ...s, [stall.x]: { id, item } }));
-    later(() => setSales((s) => (s[stall.x]?.id === id ? { ...s, [stall.x]: null } : s)), 1600);
+  const addToBasket = (item) =>
     setBasket((b) => {
       const next = { ...b, [item]: (b[item] || 0) + 1 };
       save(BASKET_KEY, next);
       return next;
     });
+  const onBuy = (stall) => {
+    const item = stall.items[(Math.random() * stall.items.length) | 0];
+    const id = ++nextId.current;
+    setSales((s) => ({ ...s, [stall.x]: { id, item } }));
+    later(() => setSales((s) => (s[stall.x]?.id === id ? { ...s, [stall.x]: null } : s)), 1600);
+    addToBasket(item);
   };
 
   const showNote = (text) => {
@@ -498,6 +511,55 @@ export default function Fair({ onClose }) {
     }
   };
 
+  // пасхалка: НЛО утаскивает слоника, сбрасывает подарок, слоник возвращается пешком другого цвета
+  const startUfo = () => {
+    if (ufo) return;
+    const i = (Math.random() * BUYERS.length) | 0;
+    const T = UFO_TIMES;
+    const walk = walkMs(BUYERS[i].x);
+    setUfo({ i, phase: 'in' });
+    later(() => setUfo({ i, phase: 'beam' }), T.beam);
+    later(() => {
+      setUfo({ i, phase: 'out' });
+      setUfoGift({ id: ++nextId.current, x: BUYERS[i].x + 70 });
+      ufoWitness(i);
+    }, T.out);
+    later(() => setUfo({ i, phase: 'gone' }), T.gone);
+    later(() => {
+      setTones((t) => {
+        const pool = UFO_TONES.filter((tone) => tone !== t[i]);
+        return { ...t, [i]: pool[(Math.random() * pool.length) | 0] };
+      });
+      setUfo({ i, phase: 'back' });
+    }, T.back);
+    later(() => {
+      const id = ++nextId.current;
+      setUfo({ i, phase: 'dizzy' });
+      setFed({ key: `el-${i}`, id, text: 'Что это было? 👽', dizzy: true });
+      later(() => setFed((f) => (f?.id === id ? null : f)), T.dizzy);
+    }, T.back + walk);
+    later(() => setUfo(null), T.back + walk + T.dizzy);
+  };
+  // кто видел, как НЛО сбросило подарок: Дед Мороз, если он сейчас на ярмарке, иначе соседний слоник
+  const ufoWitness = (i) => {
+    const id = ++nextId.current;
+    const x = santaX.current;
+    if (x != null && x > 40 && x < 1160) {
+      setSantaSay({ id, text: 'О как! 😮' });
+      later(() => setSantaSay((s) => (s?.id === id ? null : s)), 2600);
+      return;
+    }
+    const j = i === 1 ? (Math.random() < 0.5 ? 0 : 2) : 1;
+    setFed({ key: `el-${j}`, id, text: 'Ты это видел?! 😲' });
+    later(() => setFed((f) => (f?.id === id ? null : f)), 2600);
+  };
+  const takeUfoGift = (el) => {
+    confettiAt(el);
+    setUfoGift(null);
+    addToBasket(UFO_ITEM);
+    showNote(`${UFO_ITEM} Подарок от инопланетян — в корзинке! 👽`);
+  };
+
   const onSky = (e) => {
     if (menu && !e.target.closest('[data-moon]')) {
       setMenu(null);
@@ -527,13 +589,18 @@ export default function Fair({ onClose }) {
     }
   };
 
+  // постоянные обработчики для колеса (оно не перерисовывается из-за новых функций)
+  live.current = { onCabin, onFind };
+  const rinkFed = useMemo(() => (fed?.key.startsWith('sk-') ? { i: Number(fed.key.slice(3)), id: fed.id, text: fed.text } : null), [fed]);
   const basketItems = Object.entries(basket);
+  const ufoInSky = Boolean(ufo && ['in', 'beam', 'out'].includes(ufo.phase));
   const wishW = wish ? wish.text.length * 8.4 + 36 : 0;
 
   return createPortal(
     <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
-      <FairSky />
-      <Fireworks loop area={0.3} className="fair-fireworks" />
+      {/* пока НЛО в небе — без новых салютов и сияния, потом они плавно возвращаются */}
+      <FairSky calm={ufoInSky} />
+      <Fireworks loop area={0.3} className="fair-fireworks" paused={ufoInSky} />
       <MagicCursor theme="fair" />
       <div className="fair-scene" onClick={onSky}>
         <div className="fair-stage">
@@ -563,9 +630,9 @@ export default function Fair({ onClose }) {
           <FairBulbs />
           <SnowballFight />
           <FerrisWheel
-            onCabin={onCabin}
+            onCabin={cabinCb}
             giftCabin={game === 'gifts' && !found.includes('cabin') ? CABIN_GIFT : -1}
-            onGift={(el) => onFind('cabin', el)}
+            onGift={cabinGiftCb}
           />
           <svg className="fair-layer" viewBox="0 0 1200 700">
             <WheelHub />
@@ -586,24 +653,29 @@ export default function Fair({ onClose }) {
           <FairGlows stalls={STALLS} />
           <FairPeople />
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
-            <Rink fed={fed?.key.startsWith('sk-') ? { i: Number(fed.key.slice(3)), id: fed.id, text: fed.text } : null} />
+            <Rink fed={rinkFed} />
           </svg>
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
-            {BUYERS.map((b, i) => (
-              <g key={i} transform={`translate(${b.x} 676) scale(.56)`} data-drop={`el-${i}`}>
-                <DanceNotes />
-                <g className={`fair-dance d${i}`}>
-                  <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
-                    <g className="stand-art" transform="translate(-95 -176)">
-                      <ElephantArt pose="wave" scarf={b.scarf} look={b.look} hold={b.hold} waving={false} />
-                    </g>
-                    <g className="dance-art">
-                      <DanceFella look={b.look} scarf={b.scarf} />
+            {BUYERS.map((b, i) => {
+              const look = tones[i] ? { ...b.look, tone: tones[i] } : b.look;
+              // пока слоника утащило НЛО (и пока он идёт назад), вместо него — HTML-копия UfoFella
+              const away = ufo?.i === i && ufo.phase !== 'in';
+              return (
+                <g key={i} transform={`translate(${b.x} 676) scale(.56)`} data-drop={`el-${i}`} className={away ? 'ufo-away' : undefined}>
+                  <DanceNotes />
+                  <g className={`fair-dance d${i}`}>
+                    <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` && !fed.dizzy ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
+                      <g className="stand-art" transform="translate(-95 -176)">
+                        <ElephantArt pose="wave" scarf={b.scarf} look={look} hold={b.hold} waving={false} />
+                      </g>
+                      <g className="dance-art">
+                        <DanceFella look={look} scarf={b.scarf} />
+                      </g>
                     </g>
                   </g>
                 </g>
-              </g>
-            ))}
+              );
+            })}
             <g transform="translate(90 676) scale(.6)" data-drop="el-g">
               <DanceNotes />
               <g className="fair-dance d3">
@@ -618,9 +690,26 @@ export default function Fair({ onClose }) {
               </g>
             </g>
           </svg>
+          {/* пасхалка с НЛО (FairUfo.jsx): похищенный слоник и подарок — под Дедом Морозом, тарелка и звёздочка — над всеми */}
+          <div className="ufo-layer">
+            {ufo && ufo.phase !== 'in' && (
+              <UfoFella
+                x={BUYERS[ufo.i].x}
+                phase={ufo.phase}
+                look={tones[ufo.i] ? { ...BUYERS[ufo.i].look, tone: tones[ufo.i] } : BUYERS[ufo.i].look}
+                scarf={BUYERS[ufo.i].scarf}
+                hold={BUYERS[ufo.i].hold}
+              />
+            )}
+            {ufoGift && !game && <UfoGift key={ufoGift.id} x={ufoGift.x} onTake={takeUfoGift} />}
+          </div>
           <svg className="fair-layer fair-live" viewBox="0 0 1200 700">
-            <SantaWalk buyers={BUYERS} />
+            <SantaWalk buyers={BUYERS} posRef={santaX} say={santaSay} />
           </svg>
+          <div className="ufo-layer">
+            {!ufo && !game && <UfoStar onClick={startUfo} />}
+            {ufo && ['in', 'beam', 'out'].includes(ufo.phase) && <Ufo x={BUYERS[ufo.i].x} phase={ufo.phase} />}
+          </div>
           <svg className="fair-layer" viewBox="0 0 1200 700">
             {wish && (
               <g key={wish.id} className="wish" transform="translate(556 640)">
