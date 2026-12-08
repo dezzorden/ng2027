@@ -1331,3 +1331,24 @@ body:has(.player.is-playing) .stand-art { display: none; }
 /* танцы без музыки стоят на паузе: спрятанные танцоры иначе всё равно анимируются и перерисовывают слой слоников */
 .dance-art *, .dance-notes text { animation-play-state: paused; }
 body:has(.player.is-playing) .dance-art *, body:has(.player.is-playing) .dance-notes text { animation-play-state: running; }
+
+/* ---------- походка: внутри .ep-walk ноги слоника (ElephantArt) шагают ----------
+   нога качается в бедре: вперёд — с поднятой стопой, назад — по земле; вторая нога — на полшага позже.
+   --stride — время двойного шага, подбирается под скорость, чтобы ноги не скользили */
+.ep-leg-near, .ep-leg-far { transform-box: fill-box; transform-origin: 50% 6%; }
+.ep-walk .ep-leg-near, .ep-walk .ep-leg-far { animation: ep-stride var(--stride, .6s) linear infinite; }
+.ep-walk .ep-leg-far { animation-delay: calc(var(--stride, .6s) / -2); }
+@keyframes ep-stride {
+  0% { transform: rotate(24deg); animation-timing-function: ease-in-out; }
+  25% { transform: translateY(-7%) rotate(0deg); animation-timing-function: ease-out; }
+  50% { transform: rotate(-24deg); animation-timing-function: linear; }
+  100% { transform: rotate(24deg); }
+}
+/* прохожие на ярмарке: шаг и покачивание туловища в такт (по разу на каждый шаг) */
+.fw-step { --stride: .5s; }
+.fw-step svg { animation-duration: .125s; }
+.fw-walker.fw-fed .ep-leg-near, .fw-walker.fw-fed .ep-leg-far { animation-play-state: paused; }
+.santa-walk { --stride: .42s; }
+.ufo-fella.back { --stride: .36s; }
+.round-dance .dancer { --stride: .4s; }
+@media (prefers-reduced-motion: reduce) { .ep-walk .ep-leg-near, .ep-walk .ep-leg-far { animation: none; } }

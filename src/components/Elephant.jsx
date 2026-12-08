@@ -103,17 +103,21 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
       {/* хвостик */}
       <path d="M44 128 C30 124 26 112 20 108" fill="none" style={{ stroke: BODY }} strokeWidth="4" strokeLinecap="round" />
       <path d="M20 108 l-7 -2 l3 6 l-5 3 l8 1 z" style={{ fill: BODY_DARK }} />
-      {/* дальние нога и ухо */}
-      <rect x="86" y="136" width="18" height="34" rx="9" style={{ fill: BODY_DARK }} />
+      {/* дальние нога (с сапожком) и ухо; ноги — отдельные детали: внутри .ep-walk они шагают (styles.css) */}
+      <g className="ep-leg-far">
+        <rect x="86" y="136" width="18" height="34" rx="9" style={{ fill: BODY_DARK }} />
+        <path d="M84 160 h22 v10 a5 5 0 0 1 -5 5 h-14 a5 5 0 0 1 -5 -5 z" fill={scarf} opacity=".8" />
+      </g>
       <ellipse cx="127" cy="56" rx="17" ry="22" style={{ fill: BODY_DARK }} />
       <ellipse cx="128" cy="57" rx="11" ry="15" style={{ fill: EAR }} opacity=".85" />
       {/* тело */}
       <ellipse cx="78" cy="122" rx="38" ry="33" style={{ fill: BODY }} />
       <ellipse cx="90" cy="128" rx="19" ry="17" style={{ fill: LIGHT }} />
       {/* ближняя нога в сапожке */}
-      <rect x="54" y="136" width="20" height="36" rx="10" style={{ fill: BODY }} />
-      <path d="M52 160 h24 v10 a5 5 0 0 1 -5 5 h-16 a5 5 0 0 1 -5 -5 z" fill={scarf} />
-      <path d="M84 160 h22 v10 a5 5 0 0 1 -5 5 h-14 a5 5 0 0 1 -5 -5 z" fill={scarf} opacity=".8" />
+      <g className="ep-leg-near">
+        <rect x="54" y="136" width="20" height="36" rx="10" style={{ fill: BODY }} />
+        <path d="M52 160 h24 v10 a5 5 0 0 1 -5 5 h-16 a5 5 0 0 1 -5 -5 z" fill={scarf} />
+      </g>
       {look.coat && <SantaCoat />}
       {/* ближнее ухо */}
       <ellipse cx="62" cy="68" rx="27" ry="31" style={{ fill: BODY }} transform="rotate(-12 62 68)" />

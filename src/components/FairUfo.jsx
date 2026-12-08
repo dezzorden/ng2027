@@ -19,7 +19,7 @@ export const UFO_ITEM = '🛸';
 const place = (x, y, w, h) => ({ left: `${x / 12}%`, top: `${y / 7}%`, width: `${w / 12}%`, height: `${h / 7}%` });
 
 /** Сколько идёт слоник от левого края сцены до своего места. */
-export const walkMs = (x) => Math.round(((x + 140) / 190) * 1000);
+export const walkMs = (x) => Math.round(((x + 140) / 110) * 1000);
 
 const keyAct = (fn) => ({
   'data-act': '',
@@ -109,7 +109,7 @@ export function UfoFella({ x, phase, look, scarf, hold }) {
   }
   const wobble = phase === 'back' || phase === 'dizzy';
   return (
-    <div className={`ufo-fella ${phase}`} style={style} aria-hidden>
+    <div className={`ufo-fella ${phase}${phase === 'back' ? ' ep-walk' : ''}`} style={style} aria-hidden>
       <div className={wobble ? 'ufo-wobble' : undefined}>
         <svg viewBox={POSE_VIEW.wave} overflow="visible">
           <ElephantArt pose="wave" look={look} scarf={scarf} hold={hold} waving={false} />

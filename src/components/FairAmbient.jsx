@@ -178,7 +178,7 @@ function Walker({ w, y, i }) {
       data-drop={`wk-${i}`}
       style={{ ...place(startX, y - ART_H * WALK_SCALE, width, ART_H * WALK_SCALE), '--travel': `${w.dir * travel}%`, animationDuration: `${w.dur}s`, animationDelay: `${w.delay}s` }}
     >
-      <div className="fw-step" style={{ transform: w.dir < 0 ? 'scaleX(-1)' : undefined }}>
+      <div className="fw-step ep-walk" style={{ transform: w.dir < 0 ? 'scaleX(-1)' : undefined }}>
         <svg viewBox={POSE_VIEW.wave} overflow="visible">
           {w.extra === 'tree' && <CarriedTree />}
           <ElephantArt pose="wave" look={w.look} scarf={w.scarf} hold={w.hold} waving={false} />

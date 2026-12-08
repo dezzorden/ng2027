@@ -147,7 +147,7 @@ export default function RoundDance({ className = '' }) {
         </g>
       </svg>
       {DANCERS.map((scarf, i) => (
-        <div key={i} className="dancer" ref={(el) => (refs.current[i] = el)}>
+        <div key={i} className="dancer ep-walk" ref={(el) => (refs.current[i] = el)}>
           <svg viewBox="0 0 190 182" overflow="visible">
             <ElephantArt pose="wave" scarf={scarf} look={LOOKS[i % LOOKS.length]} hold="none" waving />
           </svg>

@@ -282,7 +282,8 @@ function SantaWalkImpl({ buyers, posRef, say }) {
       setSt(next);
     }
     if (!s) return;
-    const bob = s.stop < 0 ? -Math.abs(Math.sin((t / 1000) * 7)) * 4 : 0;
+    // подпрыгивает дважды за шаг ногами (шаг — CSS .santa-walk, 0,42 с)
+    const bob = s.stop < 0 ? -Math.abs(Math.sin(((t / 1000) * Math.PI) / 0.21)) * 3 : 0;
     santaRef.current?.setAttribute('transform', `translate(${s.x} ${694 + bob}) scale(0.6 0.6)`);
     if (flying && giftRef.current) {
       // подарок летит по дуге в первой половине остановки
@@ -306,7 +307,7 @@ function SantaWalkImpl({ buyers, posRef, say }) {
           </g>
         </g>
       ))}
-      <g ref={santaRef} transform="translate(-200 694) scale(0.6 0.6)">
+      <g ref={santaRef} transform="translate(-200 694) scale(0.6 0.6)" className={st.walking ? 'ep-walk santa-walk' : undefined}>
         <FellaArt scarf="#e63946" look={SANTA_LOOK} hold="none" waving={!st.walking}>
           {/* мешок с подарками за спиной */}
           <g transform="translate(-100 -64) scale(1.25)">
