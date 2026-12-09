@@ -108,8 +108,12 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
         <rect x="86" y="136" width="18" height="34" rx="9" style={{ fill: BODY_DARK }} />
         <path d="M84 160 h22 v10 a5 5 0 0 1 -5 5 h-14 a5 5 0 0 1 -5 -5 z" fill={scarf} opacity=".8" />
       </g>
-      <ellipse cx="127" cy="56" rx="17" ry="22" style={{ fill: BODY_DARK }} />
-      <ellipse cx="128" cy="57" rx="11" ry="15" style={{ fill: EAR }} opacity=".85" />
+      {/* голова — три детали .ep-head (дальнее ухо, сама голова, шапка) с общей точкой поворота у шеи:
+          ими двигают занятия стоящих слоников на ярмарке (styles.css, [data-idle]) */}
+      <g className="ep-head">
+        <ellipse cx="127" cy="56" rx="17" ry="22" style={{ fill: BODY_DARK }} />
+        <ellipse cx="128" cy="57" rx="11" ry="15" style={{ fill: EAR }} opacity=".85" />
+      </g>
       {/* тело */}
       <ellipse cx="78" cy="122" rx="38" ry="33" style={{ fill: BODY }} />
       <ellipse cx="90" cy="128" rx="19" ry="17" style={{ fill: LIGHT }} />
@@ -119,6 +123,7 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
         <path d="M52 160 h24 v10 a5 5 0 0 1 -5 5 h-16 a5 5 0 0 1 -5 -5 z" fill={scarf} />
       </g>
       {look.coat && <SantaCoat />}
+      <g className="ep-head">
       {/* ближнее ухо */}
       <ellipse cx="62" cy="68" rx="27" ry="31" style={{ fill: BODY }} transform="rotate(-12 62 68)" />
       <ellipse cx="63" cy="70" rx="19" ry="23" style={{ fill: EAR }} transform="rotate(-12 63 70)" />
@@ -164,7 +169,9 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
           {/* усы под хоботом */}
           <path d="M104 92 q7 -9 15 -3 q8 -6 15 3 q-8 6 -15 0 q-7 6 -15 0z" fill="#fff" stroke="#dde6f2" strokeWidth="1" />
         </>
-      ) : (
+      ) : null}
+      </g>
+      {look.coat ? null : (
         <>
           {/* шарф */}
           <path d="M66 98 q30 14 58 -2 l2 10 q-32 16 -62 2 z" fill={scarf} />
@@ -174,7 +181,9 @@ function Base({ scarf, hat, look = {}, children, frontArm, trunk }) {
           )}
         </>
       )}
-      <Hat kind={hatKind} color={look.hatColor} />
+      <g className="ep-head">
+        <Hat kind={hatKind} color={look.hatColor} />
+      </g>
       {children}
       {/* у Деда Мороза лапки — в рукавах шубы */}
       {look.coat ? <g style={{ '--ep-body': COAT, '--ep-dark': COAT_DARK }}>{frontArm}</g> : frontArm}
@@ -319,6 +328,8 @@ function Wave({ scarf, hat, look, hold = 'gift', waving = true }) {
         }
         frontArm={
           <g>
+            {/* что держит + рука, которая держит, — одна деталь .ep-hold (поворот в плече) */}
+            <g className="ep-hold">
             {hold === 'gift' && (
               <g>
                 <rect x="104" y="124" width="34" height="30" rx="3" fill="#2a9d8f" />
@@ -341,7 +352,20 @@ function Wave({ scarf, hat, look, hold = 'gift', waving = true }) {
                 <circle cx="111" cy="106" r="2" fill="#e63946" />
               </g>
             )}
-            <Arm d={hold === 'treat' ? 'M92 116 C100 122 106 126 110 126' : 'M92 116 C100 126 104 132 108 136'} />
+            {hold === 'cocoa' && (
+              <g className="ep-cup">
+                <g className="ep-steam" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0">
+                  <path d="M110 112 q-4 -6 0 -11 q4 -5 0 -10" />
+                  <path d="M118 112 q-4 -6 0 -11 q4 -5 0 -10" />
+                </g>
+                <path d="M126 121 a6 6 0 0 1 0 12" fill="none" stroke="#f4f1ea" strokeWidth="3.5" />
+                <path d="M104 116 h24 l-2 22 a4 4 0 0 1 -4 4 h-12 a4 4 0 0 1 -4 -4 z" fill="#f4f1ea" stroke="#2b1712" strokeWidth="1.4" />
+                <path d="M105 119 h22" stroke="#7a4a2a" strokeWidth="3" />
+                <path d="M106 128 h20" stroke="#e63946" strokeWidth="3" />
+              </g>
+            )}
+            <Arm d={hold === 'treat' || hold === 'cocoa' ? 'M92 116 C100 122 106 126 110 126' : 'M92 116 C100 126 104 132 108 136'} />
+            </g>
             {/* машущая лапка */}
             <g className={waving ? 'ep-wave' : undefined}>
               <Arm d={waving ? 'M50 114 C36 110 24 100 18 84' : 'M54 114 C46 124 44 132 46 140'} />

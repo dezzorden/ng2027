@@ -579,8 +579,26 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .steam2 { animation-delay: -1s; }
 .dizzy { animation: ep-bob .6s ease-in-out infinite; }
 .snow-puff { fill: #fff; transform-box: fill-box; transform-origin: center; animation: smoke .5s ease-out infinite; }
-.santa-gift { transform-box: fill-box; transform-origin: center bottom; animation: santa-gift .5s ease-out; }
-@keyframes santa-gift { from { transform: scale(0); } 70% { transform: scale(1.3); } }
+/* Дед Мороз дарит: роется в мешке → подарок летит в руки → слоник подпрыгивает, подарок раскрывается и тает */
+.santa-sack { transform-box: fill-box; transform-origin: 50% 100%; }
+.santa-reach .santa-sack { animation: santa-sack .13s ease-in-out 2 alternate; }
+@keyframes santa-sack { to { transform: rotate(-10deg) scale(1.06, .94); } }
+.fair-dance.santa-joy { transform-box: fill-box; transform-origin: 50% 100%; animation: ep-cheer .5s ease-in-out 2; }
+.gift-pop-box, .gift-pop-flash, .gift-pop-spark, .gift-pop-heart { transform-box: fill-box; transform-origin: center; }
+.gift-pop-box { transform-origin: 50% 100%; animation: gift-pop-box .5s ease-out both; }
+@keyframes gift-pop-box {
+  0% { transform: scale(1); }
+  30% { transform: translateY(-5px) scale(1.12, .9); }
+  55% { transform: scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(1.5); opacity: 0; }
+}
+.gift-pop-flash { opacity: 0; animation: gift-pop-flash .5s ease-out .28s both; }
+@keyframes gift-pop-flash { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(1.6); } }
+.gift-pop-spark { opacity: 0; animation: gift-pop-spark .5s ease-out both; }
+@keyframes gift-pop-spark { 0% { opacity: 1; transform: translateX(4px) scale(.5); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateX(34px) scale(1.1) rotate(120deg); } }
+.gift-pop-heart { opacity: 0; animation: gift-pop-heart .5s ease-out both; }
+@keyframes gift-pop-heart { 0% { opacity: 0; transform: scale(.4); } 25%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(-26px) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .gift-pop-box, .gift-pop-flash, .gift-pop-spark, .gift-pop-heart, .santa-sack, .fair-dance.santa-joy { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
   .cabin-wave, .cabin-head, .confetti, .seller-nod, .sold-item, .sold-plus, .star-flash, .wish, .snow-puff, .dizzy { animation: none; }
   .confetti { display: none; }
@@ -1352,3 +1370,71 @@ body:has(.player.is-playing) .dance-art *, body:has(.player.is-playing) .dance-n
 .ufo-fella.back { --stride: .36s; }
 .round-dance .dancer { --stride: .4s; }
 @media (prefers-reduced-motion: reduce) { .ep-walk .ep-leg-near, .ep-walk .ep-leg-far { animation: none; } }
+
+/* ---------- занятия стоящих слоников на ярмарке (useIdle в Fair.jsx ставит .act на 2,6 с) ----------
+   повороты — вокруг точек рисунка ElephantArt (190×182): шея 96,100, плечо 92,116, кружка 116,128 */
+[data-idle] .ep-head, [data-idle] .ep-hold, [data-idle] .ep-cup { transform-box: view-box; transform-origin: 0 0; }
+.idle-flake, .idle-puff, .idle-achoo { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+/* пакет: трясёт и заглядывает внутрь */
+[data-idle="bag"].act .ep-hold { animation: idle-bag-arm 2.6s ease-in-out; }
+[data-idle="bag"].act .ep-head { animation: idle-bag-head 2.6s ease-in-out; }
+@keyframes idle-bag-arm {
+  0%, 100% { transform: none; }
+  8%, 24% { transform: translate(92px, 116px) rotate(-14deg) translate(-92px, -116px); }
+  16%, 32% { transform: translate(92px, 116px) rotate(6deg) translate(-92px, -116px); }
+  45%, 80% { transform: translate(92px, 116px) rotate(-28deg) translate(-92px, -116px); }
+}
+@keyframes idle-bag-head {
+  0%, 38%, 100% { transform: none; }
+  48%, 80% { transform: translate(96px, 100px) rotate(12deg) translate(-96px, -100px); }
+}
+
+/* какао: подносит кружку, отпивает, над кружкой пар */
+[data-idle="cocoa"].act .ep-hold { animation: idle-cocoa-arm 2.6s ease-in-out; }
+[data-idle="cocoa"].act .ep-cup { animation: idle-cocoa-cup 2.6s ease-in-out; }
+[data-idle="cocoa"].act .ep-head { animation: idle-cocoa-head 2.6s ease-in-out; }
+[data-idle="cocoa"].act .ep-steam { animation: idle-steam 2.6s ease-in-out; }
+@keyframes idle-cocoa-arm {
+  0%, 100% { transform: none; }
+  25%, 72% { transform: translate(92px, 116px) rotate(-48deg) translate(-92px, -116px); }
+}
+@keyframes idle-cocoa-cup {
+  0%, 100% { transform: none; }
+  25%, 72% { transform: translate(116px, 128px) rotate(36deg) translate(-116px, -128px); }
+}
+@keyframes idle-cocoa-head {
+  0%, 25%, 80%, 100% { transform: none; }
+  38%, 66% { transform: translate(96px, 100px) rotate(-7deg) translate(-96px, -100px); }
+}
+@keyframes idle-steam { 0%, 100% { opacity: 0; transform: none; } 30% { opacity: .85; } 75% { opacity: .5; transform: translateY(-8px); } }
+
+/* мёрзнет: притопывает то одной, то другой ногой и дрожит */
+[data-idle="stomp"].act { animation: idle-shiver .13s linear 20; }
+[data-idle="stomp"].act .ep-leg-near { animation: idle-stomp 1.3s ease-in-out 2; }
+[data-idle="stomp"].act .ep-leg-far { animation: idle-stomp 1.3s ease-in-out -.65s 2; }
+@keyframes idle-shiver { 0%, 100% { transform: none; } 50% { transform: translateX(2px); } }
+@keyframes idle-stomp { 0%, 40%, 100% { transform: none; } 20% { transform: translateY(-11px); } }
+
+/* экскурсовод: на хобот падает снежинка — вдох — «Апчхи!» */
+[data-idle="sneeze"].act .ep-head { animation: idle-sneeze-head 2.6s ease-in-out; }
+[data-idle="sneeze"].act .idle-flake { animation: idle-flake 2.6s ease-in; }
+[data-idle="sneeze"].act .idle-puff { animation: idle-puff 2.6s ease-out; }
+[data-idle="sneeze"].act .idle-achoo { animation: idle-achoo 2.6s ease-out; }
+@keyframes idle-flake {
+  0% { opacity: 0; transform: translateY(-70px) rotate(0); }
+  8% { opacity: 1; }
+  32%, 46% { opacity: 1; transform: none; }
+  52%, 100% { opacity: 0; transform: translateY(-10px) scale(.5); }
+}
+@keyframes idle-sneeze-head {
+  0%, 34%, 100% { transform: none; }
+  46% { transform: translate(96px, 100px) rotate(-11deg) translate(-96px, -100px); }
+  53% { transform: translate(96px, 100px) rotate(10deg) translate(-96px, -100px); }
+  66% { transform: translate(96px, 100px) rotate(-3deg) translate(-96px, -100px); }
+  76% { transform: none; }
+}
+@keyframes idle-puff { 0%, 51% { opacity: 0; transform: scale(.3); } 56% { opacity: .95; transform: scale(1); } 80%, 100% { opacity: 0; transform: translateX(14px) scale(1.6); } }
+@keyframes idle-achoo { 0%, 51% { opacity: 0; transform: scale(.4); } 57% { opacity: 1; transform: scale(1.15); } 64%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+@media (prefers-reduced-motion: reduce) { [data-idle].act, [data-idle].act * { animation: none !important; } }

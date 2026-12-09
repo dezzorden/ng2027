@@ -265,19 +265,27 @@ function santaAt(sec, stops) {
 function SantaWalkImpl({ buyers, posRef, say }) {
   const santaRef = useRef(null);
   const giftRef = useRef(null);
-  const [st, setSt] = useState({ on: false, walking: true, given: 0, flying: false });
+  const [st, setSt] = useState({ on: false, walking: true, reach: false, flying: false, pop: -1 });
   const lastKey = useRef('');
 
+  // остановка у слоника (доли SANTA_PAUSE): достаёт подарок из мешка → подарок летит слонику в руки →
+  // слоник радуется, подарок раскрывается искорками и сердечками и тает
   useFrame((t) => {
     if (!t) return; // при «уменьшении движения» Дед Мороз не выходит
     const s = santaAt(t / 1000, buyers.map((b) => b.x - 86));
     if (posRef) posRef.current = s ? s.x : null;
-    const flying = Boolean(s && s.stop >= 0 && s.into < 0.55);
+    const at = s && s.stop >= 0 ? s.into : -1;
     const next = s
-      ? { on: true, walking: s.stop < 0, given: s.stop >= 0 && !flying ? s.stop + 1 : s.done, flying }
-      : { on: false, walking: true, given: 0, flying: false };
-    const key = `${next.on}${next.walking}${next.given}${next.flying}`;
+      ? { on: true, walking: s.stop < 0, reach: at >= 0 && at < GIVE.fly, flying: at >= GIVE.fly && at < GIVE.land, pop: at >= GIVE.land ? s.stop : -1 }
+      : { on: false, walking: true, reach: false, flying: false, pop: -1 };
+    const key = `${next.on}${next.walking}${next.reach}${next.flying}${next.pop}`;
     if (key !== lastKey.current) {
+      // подарок долетел — слоник подпрыгивает от радости (класс прямо на элементе, без перерисовки ярмарки)
+      if (next.pop >= 0) {
+        const fella = document.querySelector(`[data-drop="el-${next.pop}"] .fair-dance`);
+        fella?.classList.add('santa-joy');
+        setTimeout(() => fella?.classList.remove('santa-joy'), 1000);
+      }
       lastKey.current = key;
       setSt(next);
     }
@@ -285,32 +293,26 @@ function SantaWalkImpl({ buyers, posRef, say }) {
     // подпрыгивает дважды за шаг ногами (шаг — CSS .santa-walk, 0,42 с)
     const bob = s.stop < 0 ? -Math.abs(Math.sin(((t / 1000) * Math.PI) / 0.21)) * 3 : 0;
     santaRef.current?.setAttribute('transform', `translate(${s.x} ${694 + bob}) scale(0.6 0.6)`);
-    if (flying && giftRef.current) {
-      // подарок летит по дуге в первой половине остановки
-      const k = s.into / 0.55;
-      const from = [s.x + 30, 640];
-      const to = [buyers[s.stop].x + 30, 668];
-      const gx = from[0] + (to[0] - from[0]) * k;
-      const gy = from[1] + (to[1] - from[1]) * k - Math.sin(Math.PI * k) * 46;
-      giftRef.current.setAttribute('transform', `translate(${gx} ${gy}) rotate(${k * 360})`);
+    if (next.flying && giftRef.current) {
+      // из мешка за спиной — по высокой дуге прямо в руки слонику
+      const k = (s.into - GIVE.fly) / (GIVE.land - GIVE.fly);
+      const e = k * k * (3 - 2 * k);
+      const from = [s.x - 58, 616];
+      const to = handOf(buyers[s.stop]);
+      const gx = from[0] + (to[0] - from[0]) * e;
+      const gy = from[1] + (to[1] - from[1]) * e - Math.sin(Math.PI * e) * 74;
+      giftRef.current.setAttribute('transform', `translate(${gx} ${gy}) rotate(${(1 - e) * -340}) scale(${0.55 + 0.45 * e})`);
     }
   });
 
   if (!st.on) return null;
   return (
     <g>
-      {/* уже подаренные — лежат у ног */}
-      {buyers.slice(0, st.given).map((b, i) => (
-        <g key={i} transform={`translate(${b.x + 30} 668)`}>
-          <g className="santa-gift">
-            <Gift />
-          </g>
-        </g>
-      ))}
-      <g ref={santaRef} transform="translate(-200 694) scale(0.6 0.6)" className={st.walking ? 'ep-walk santa-walk' : undefined}>
+      <g ref={santaRef} transform="translate(-200 694) scale(0.6 0.6)" className={st.walking ? 'ep-walk santa-walk' : st.reach ? 'santa-reach' : undefined}>
         <FellaArt scarf="#e63946" look={SANTA_LOOK} hold="none" waving={!st.walking}>
           {/* мешок с подарками за спиной */}
           <g transform="translate(-100 -64) scale(1.25)">
+           <g className="santa-sack">
             <rect x="-14" y="-58" width="14" height="14" rx="2" fill="#2a9d8f" transform="rotate(-14)" />
             <rect x="2" y="-60" width="13" height="16" rx="2" fill="#f4c95d" transform="rotate(10)" />
             <path d="M-26 8 Q-34 -40 0 -48 Q34 -40 26 8 Z" fill="#7b1e2b" />
@@ -319,6 +321,7 @@ function SantaWalkImpl({ buyers, posRef, say }) {
             <circle cx="-8" cy="-20" r="4" fill="#f4c95d" />
             <circle cx="9" cy="-10" r="3" fill="#fff" />
             <circle cx="2" cy="-30" r="2.5" fill="#fff" />
+           </g>
           </g>
         </FellaArt>
         {say && (
@@ -332,16 +335,53 @@ function SantaWalkImpl({ buyers, posRef, say }) {
           <Gift />
         </g>
       )}
+      {st.pop >= 0 && <GiftPop key={st.pop} at={handOf(buyers[st.pop])} />}
     </g>
   );
 }
 
+// доли остановки: до fly — достаёт из мешка, fly…land — подарок летит, после land — радость
+const GIVE = { fly: 0.14, land: 0.45 };
+/** Куда слонику-покупателю (рисунок 0.56) прилетает подарок — в протянутую руку. */
+const handOf = (b) => [b.x + 10, 646];
+
+/** Подарок Деда Мороза: красный в белый горошек, с большим золотым бантом — не спутать с подарками из игры. */
 function Gift() {
   return (
     <g>
-      <rect x="-9" y="-16" width="18" height="16" rx="2" fill="#2a9d8f" />
-      <rect x="-2" y="-16" width="4" height="16" fill="#f4c95d" />
-      <path d="M0 -16q-7 -7 -8 -1q1 2 8 1q7 -7 8 -1q-1 2 -8 1" fill="#f4c95d" />
+      <rect x="-11" y="-18" width="22" height="18" rx="3" fill="#e63946" stroke="#9b1426" strokeWidth="1.2" />
+      <g fill="#fff" opacity=".9">
+        <circle cx="-6" cy="-12" r="1.6" /><circle cx="6" cy="-5" r="1.6" /><circle cx="-6" cy="-4" r="1.3" /><circle cx="6" cy="-14" r="1.3" />
+      </g>
+      <rect x="-2.2" y="-18" width="4.4" height="18" fill="#ffd23f" />
+      <rect x="-13" y="-21" width="26" height="5" rx="2" fill="#ff5a6a" stroke="#9b1426" strokeWidth="1.2" />
+      <path d="M0 -21c-4 -9 -14 -10 -12 -3c1 3 7 3 12 3c5 0 11 0 12 -3c2 -7 -8 -6 -12 3z" fill="#ffd23f" stroke="#c98d00" strokeWidth="1" />
+      <circle cy="-21" r="2.4" fill="#ffb800" />
+    </g>
+  );
+}
+
+/** Подарок в руках: подскакивает, раскрывается вспышкой искорок и сердечек и тает. */
+function GiftPop({ at }) {
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`} aria-hidden>
+      <g className="gift-pop-box">
+        <Gift />
+      </g>
+      <circle className="gift-pop-flash" cy="-8" r="11" fill="#fff6c8" />
+      {[0, 60, 120, 180, 240, 300].map((a, k) => (
+        <g key={a} transform={`translate(0 -10) rotate(${a})`}>
+          <text className="gift-pop-spark" x="0" y="0" textAnchor="middle" dominantBaseline="middle" fontSize="15" fill={k % 2 ? '#ffd23f' : '#ff8fab'} stroke="#7a2a12" strokeWidth="1" paintOrder="stroke" style={{ animationDelay: `${0.32 + (k % 3) * 0.03}s` }}>
+            ✦
+          </text>
+        </g>
+      ))}
+      {/* сердечки — над головой слоника */}
+      {[-22, -4, 14].map((x, k) => (
+        <text key={x} className="gift-pop-heart" x={x} y={-72 - (k % 2) * 8} textAnchor="middle" fontSize="17" fill="#ff5d73" stroke="#fff" strokeWidth="1.5" paintOrder="stroke" style={{ animationDelay: `${0.25 + k * 0.1}s` }}>
+          ♥
+        </text>
+      ))}
     </g>
   );
 }

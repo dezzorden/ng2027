@@ -262,11 +262,38 @@ const STALLS = [
   { x: 830, color: '#2a9d8f', sign: 'Какао', goods: 'cocoa', seller: '#e85d9a', sellerLook: LOOKS[1], items: ['☕', '🥛'], chimney: true },
   { x: 1010, color: '#457bd6', sign: 'Игрушки', goods: 'toys', seller: '#f4a261', sellerLook: LOOKS[6], items: ['🎈', '🧸', '⭐'] },
 ];
+// idle — чем слоник занят, пока стоит (раз в несколько секунд, см. useIdle и [data-idle] в styles.css)
 const BUYERS = [
-  { x: 628, scarf: '#6c4bd1', hold: 'bag', look: LOOKS[2] },
-  { x: 808, scarf: '#f4a261', hold: 'treat', look: LOOKS[3] },
-  { x: 990, scarf: '#e85d9a', hold: 'gift', look: LOOKS[4] },
+  { x: 628, scarf: '#6c4bd1', hold: 'bag', look: LOOKS[2], idle: 'bag' },
+  { x: 808, scarf: '#f4a261', hold: 'cocoa', look: LOOKS[3], idle: 'cocoa' },
+  { x: 990, scarf: '#e85d9a', hold: 'gift', look: LOOKS[4], idle: 'stomp' },
 ];
+const IDLE_MS = 2600; // сколько длится занятие
+
+/**
+ * Стоящие слоники время от времени заняты своим делом: один заглядывает в пакет, другой пьёт какао,
+ * третий притопывает от холода, экскурсовод ловит снежинку и чихает.
+ * Класс .act ставим прямо на элемент (без React) — ярмарка из-за этого не перерисовывается;
+ * пока играет музыка (танцуют) или слоника утащило НЛО — пропускаем.
+ */
+function useIdle(svgRef) {
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timers = [];
+    const act = (el) => {
+      const busy = document.querySelector('.player.is-playing') || el.closest('.ufo-away') || el.closest('.fed-jump, .ask-dance');
+      if (!busy) {
+        el.classList.add('act');
+        timers.push(setTimeout(() => el.classList.remove('act'), IDLE_MS));
+      }
+      timers.push(setTimeout(() => act(el), 9000 + Math.random() * 9000));
+    };
+    svgRef.current?.ownerDocument.querySelectorAll('.fair [data-idle]').forEach((el, k) => {
+      timers.push(setTimeout(() => act(el), 2500 + k * 2300 + Math.random() * 1500));
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [svgRef]);
+}
 
 const WISHES = [
   'Пусть всё задуманное сбудется! ✨',
@@ -337,6 +364,7 @@ const thanks = (item) => {
 
 export default function Fair({ onClose }) {
   const svgRef = useRef(null);
+  useIdle(svgRef);
   const [effects, setEffects] = useState([]); // конфетти
   const [sales, setSales] = useState({}); // ларёк → последняя покупка
   const [basket, setBasket] = useState(() => load(BASKET_KEY, {}));
@@ -666,7 +694,9 @@ export default function Fair({ onClose }) {
                   <g className={`fair-dance d${i}`}>
                     <g key={fed?.key === `el-${i}` ? fed.id : 0} className={fed?.key === `el-${i}` && !fed.dizzy ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
                       <g className="stand-art" transform="translate(-95 -176)">
-                        <ElephantArt pose="wave" scarf={b.scarf} look={look} hold={b.hold} waving={false} />
+                        <g data-idle={b.idle}>
+                          <ElephantArt pose="wave" scarf={b.scarf} look={look} hold={b.hold} waving={false} />
+                        </g>
                       </g>
                       <g className="dance-art">
                         <DanceFella look={look} scarf={b.scarf} />
@@ -681,7 +711,19 @@ export default function Fair({ onClose }) {
               <g className="fair-dance d3">
                 <g key={fed?.key === 'el-g' ? fed.id : 0} className={fed?.key === 'el-g' ? (fed.ask ? 'ask-dance' : 'fed-jump') : undefined}>
                   <g className="stand-art" transform="translate(-95 -176)">
-                    <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+                    <g data-idle="sneeze">
+                      <ElephantArt pose="wave" scarf="#2a9d8f" look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} hold="none" waving />
+                      {/* снежинка падает на хобот, слоник чихает */}
+                      <text className="idle-flake" x="150" y="70" textAnchor="middle" fontSize="16" fill="#fff">❄</text>
+                      <g className="idle-puff" fill="#fff">
+                        <circle cx="160" cy="76" r="6" />
+                        <circle cx="168" cy="70" r="4" />
+                        <circle cx="166" cy="84" r="3.5" />
+                      </g>
+                      <text className="idle-achoo" x="150" y="30" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff" stroke="#2b3550" strokeWidth="3" paintOrder="stroke" fontFamily="Nunito, sans-serif">
+                        Апчхи!
+                      </text>
+                    </g>
                   </g>
                   <g className="dance-art">
                     <DanceFella look={prize ? { ...LOOKS[0], hat: 'beanie', hatColor: '#f4c95d' } : LOOKS[0]} scarf="#2a9d8f" scale={1.65} />
