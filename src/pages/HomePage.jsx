@@ -25,7 +25,6 @@ export default function HomePage() {
               </div>
               <div className="card-body">
                 <span className="card-title">{p.title}</span>
-                {!p.builtin && <span className="badge">загружена</span>}
               </div>
               <span className="card-cta">Раскрасить →</span>
             </a>

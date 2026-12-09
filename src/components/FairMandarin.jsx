@@ -4,6 +4,7 @@ import { lookOf, readMine } from './MyElephant.jsx';
 import { Hud, ResultCard, best, fmt } from './FairGames.jsx';
 import { scoresDb } from '../lib/db.js';
 import { coin, pop } from '../lib/sfx.js';
+import { unlock } from '../lib/secrets.js';
 
 // «Поймай мандарин»: слоник с корзинкой ходит внизу за мышкой (или стрелками),
 // сверху падают мандарины (+1), золотые звёзды (+5) и снежки (−3). 40 секунд.
@@ -198,7 +199,8 @@ function MandarinResult({ score, defaultName, onAgain, onExit }) {
 
   useEffect(() => {
     scoresDb.top().then(setTop, () => setError('Таблица рекордов сейчас недоступна'));
-  }, []);
+    if (score >= 50) unlock('mandarin');
+  }, [score]);
 
   const submit = async (e) => {
     e.preventDefault();

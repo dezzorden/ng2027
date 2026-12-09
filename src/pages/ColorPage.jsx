@@ -9,6 +9,7 @@ import { toast } from '../components/Toasts.jsx';
 import Elephant, { LOOKS } from '../components/Elephant.jsx';
 import { celebrate } from '../lib/celebrate.js';
 import Postcard from '../components/Postcard.jsx';
+import { unlock } from '../lib/secrets.js';
 
 const STICKERS = ['🎅', '⛄', '🎄', '⭐', '🎁', '❄️', '🦌', '🔔', '🍊', '🧦', '🐘', '🍪'];
 const STICKER_SIZES = [['S', 0.07], ['M', 0.11], ['L', 0.17]]; // доля ширины картинки
@@ -99,6 +100,7 @@ export default function ColorPage({ pageId }) {
     const vb = svg.viewBox.baseVal;
     const w = vb && vb.width ? vb.width : svg.getBBox().width;
     snapshot();
+    unlock('sticker');
     setStickers((l) => [...l, { id: uid(), emoji: sticker, x: +p.x.toFixed(1), y: +p.y.toFixed(1), size: +(w * STICKER_SIZES[stickerSize][1]).toFixed(1) }]);
   };
 

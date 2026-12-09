@@ -3,7 +3,7 @@ import Modal from './Modal.jsx';
 import { ElephantArt } from './Elephant.jsx';
 import { lookOf, readMine, saveMine } from './MyElephant.jsx';
 import { setLite, setSound, usePrefs } from '../lib/prefs.js';
-import { SECRETS, SECRETS_DONE, allFound, useSecrets } from '../lib/secrets.js';
+import { SECRETS, SECRETS_DONE, allFound, hasCrown, useSecrets } from '../lib/secrets.js';
 import { celebrate } from '../lib/celebrate.js';
 import { FIRE_AT } from './Fireworks.jsx';
 import { SNOWFALL_PATH, navigate } from '../lib/router.js';
@@ -59,18 +59,22 @@ export default function QuickBar({ top = false }) {
 
 function SecretsAlbum({ found, top, onClose }) {
   const done = allFound(found);
+  const count = SECRETS.filter((s) => found.includes(s.id)).length;
   return (
     <Modal title="Альбом секретов" onClose={onClose} top={top} wide>
       <p className="album-lead">
         {done
           ? '👑 Все секреты найдены! Твой слоник получил корону — надень её в «Моём снегопаде» → «Мой слоник».'
-          : `Найдено ${found.length} из ${SECRETS.length}. За все — корона для твоего слоника 👑`}
+          : hasCrown()
+            ? `👑 Корона уже твоя! А на сайте появились новые секреты — найдено ${count} из ${SECRETS.length}.`
+            : `Найдено ${count} из ${SECRETS.length}. За все — корона для твоего слоника 👑`}
       </p>
       <ul className="album-grid">
         {SECRETS.map((s) => {
           const ok = found.includes(s.id);
           return (
             <li key={s.id} className={ok ? 'found' : ''}>
+              {s.fresh && !ok && <i className="album-new">новое</i>}
               <span className="album-icon">{ok ? s.icon : '❔'}</span>
               <b>{ok ? s.title : 'Пока не найдено'}</b>
               {!ok && <small>{s.hint}</small>}

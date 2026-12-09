@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ElephantArt, POSE_VIEW, TONE_COLORS } from './Elephant.jsx';
-import { allFound, useSecrets } from '../lib/secrets.js';
+import { hasCrown, useSecrets } from '../lib/secrets.js';
 
 // «Мой слоник»: посетитель наряжает своего слоника, и тот встаёт в хоровод вокруг ёлки с табличкой-именем.
 // Наряд хранится только в этом браузере (localStorage).
@@ -40,7 +40,7 @@ export function readMine() {
     return {
       name: String(v.name || '').slice(0, NAME_MAX),
       tone: TONE_COLORS[v.tone] ? v.tone : DEFAULT.tone,
-      hat: HATS.some(([h]) => h === v.hat) || (v.hat === 'crown' && allFound()) ? v.hat : 'none',
+      hat: HATS.some(([h]) => h === v.hat) || (v.hat === 'crown' && hasCrown()) ? v.hat : 'none',
       hatColor: HAT_COLORS.includes(v.hatColor) ? v.hatColor : DEFAULT.hatColor,
       scarf: SCARF_COLORS.includes(v.scarf) ? v.scarf : DEFAULT.scarf,
       eyes: EYES.some(([e]) => e === v.eyes) ? v.eyes : 'open',
@@ -116,7 +116,8 @@ function Chips({ label, items, value, onChange }) {
 /** Примерочная: слева слоник машет лапкой, справа — наряд. */
 export function Wardrobe({ initial, onSave, onRemove, onClose }) {
   const [v, setV] = useState(() => initial || DEFAULT);
-  const crown = allFound(useSecrets());
+  useSecrets(); // перерисовать, когда найден новый секрет
+  const crown = hasCrown();
   const set = (k) => (val) => setV((o) => ({ ...o, [k]: val }));
   const nameRef = useRef(null);
   useEffect(() => {

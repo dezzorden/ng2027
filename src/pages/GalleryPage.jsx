@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGallery, useIsAdmin } from '../hooks/useStore.js';
 import { galleryDb, isLiked, isMine, toggleLike } from '../lib/db.js';
+import { unlock } from '../lib/secrets.js';
 import { downloadDataUrl, safeFileName, svgToDataUrl, svgToPng } from '../lib/svg.js';
 import { toast } from '../components/Toasts.jsx';
 import { printTemplate } from '../lib/snowflakePrint.js';
@@ -36,6 +37,7 @@ function useLikes() {
     try {
       const r = await toggleLike(id);
       setOver((o) => ({ ...o, [id]: { likes: r.likes, likesDay: r.likesDay, liked: r.liked } }));
+      if (r.liked && !isMine(id)) unlock('like');
     } catch (e) {
       toast(e.message);
     } finally {

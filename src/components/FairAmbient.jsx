@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, LOOKS, POSE_VIEW } from './Elephant.jsx';
 import { FIRE_AT } from './Fireworks.jsx';
 import { boop } from '../lib/sfx.js';
+import { unlock } from '../lib/secrets.js';
 import { lookOf, readMine } from './MyElephant.jsx';
 import { Aurora } from './SnowfallFun.jsx';
 
@@ -269,6 +270,7 @@ function MyWalker({ i, y }) {
     e.stopPropagation();
     e.preventDefault();
     boop();
+    unlock('my-walker');
     const el = ref.current;
     el.classList.add('fw-fed');
     setHi((n) => n + 1);
@@ -369,6 +371,7 @@ function FairFamilyImpl() {
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     boop();
+    unlock('family');
     setWave((n) => n + 1);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setWave(0), 2600);

@@ -1622,3 +1622,5 @@ body.lite .modal-backdrop { backdrop-filter: none; }
 .mg-send input:focus { border-color: var(--gold); }
 .my-walker-tag { transition: opacity .6s; }
 .my-walker-tag.hide { opacity: 0; }
+.album-grid li { position: relative; }
+.album-new { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--red, #e63946); color: #fff; }

@@ -3,6 +3,7 @@ import Modal from './Modal.jsx';
 import { toast } from './Toasts.jsx';
 import { CARD_THEMES, CARD_WISHES, copyCanvas, drawPostcard } from '../lib/postcard.js';
 import { downloadDataUrl, safeFileName } from '../lib/svg.js';
+import { unlock } from '../lib/secrets.js';
 
 /** Окно «Открытка»: выбрать рамку, написать поздравление, скачать или скопировать. */
 export default function Postcard({ svg, picBg, title, onClose }) {
@@ -33,11 +34,16 @@ export default function Postcard({ svg, picBg, title, onClose }) {
   }, [svg, picBg, theme, to, text, from]);
 
   const nextWish = () => setText((w) => CARD_WISHES[(CARD_WISHES.indexOf(w) + 1) % CARD_WISHES.length]);
-  const download = () => canvas.current && downloadDataUrl(canvas.current.toDataURL('image/png'), `Открытка — ${safeFileName(title)}.png`);
+  const download = () => {
+    if (!canvas.current) return;
+    downloadDataUrl(canvas.current.toDataURL('image/png'), `Открытка — ${safeFileName(title)}.png`);
+    unlock('postcard');
+  };
   const copy = async () => {
     try {
       await copyCanvas(canvas.current);
       toast('Открытка скопирована — вставь её в чат (Ctrl+V) 💌');
+      unlock('postcard');
     } catch (e) {
       toast(`${e.message}. Скачай открытку кнопкой рядом`);
     }
