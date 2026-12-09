@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { memoData } from '../lib/memo.js';
 import { watchSpeed } from '../lib/prefs.js';
 import { unlock } from '../lib/secrets.js';
-import { boom, coin, pop, sneezeSound, ufoSound } from '../lib/sfx.js';
+import { boom, coin, pop, ufoSound } from '../lib/sfx.js';
 import QuickBar from './QuickBar.jsx';
 import { toast } from './Toasts.jsx';
 import { createPortal } from 'react-dom';
@@ -14,7 +14,7 @@ import Basket, { DRINKS, FOOD } from './FairBasket.jsx';
 import { Confetti, Countdown, Rink, SantaWalk, ThanksBubble } from './FairLife.jsx';
 import { DanceFella } from './FairDance.jsx';
 import { Ufo, UfoFella, UfoGift, UfoStar, UFO_ITEM, UFO_TIMES, UFO_TONES, walkMs } from './FairUfo.jsx';
-import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires, SnowballFight } from './FairAmbient.jsx';
+import { FairBulbs, FairGlows, FairPeople, FairSky, FairSnow, FairWires, SnowballFight, FairWatchers, FairFamily } from './FairAmbient.jsx';
 import {
   CABIN_GIFT,
   GIFTS_TOTAL,
@@ -290,11 +290,10 @@ function useIdle(svgRef) {
       if (!busy) {
         el.classList.add('act');
         timers.push(setTimeout(() => el.classList.remove('act'), IDLE_MS));
-        // «Апчхи!» появляется на ~54% анимации; в звуке перед чихом ещё вдох 0,4 с
-        if (el.dataset.idle === 'sneeze') timers.push(setTimeout(sneezeSound, 1000));
       }
       // в лёгком режиме — вдвое реже (SVG-анимация перерисовывает сцену)
-      const slow = document.body.classList.contains('lite') ? 2 : 1;
+      // экскурсовод чихает втрое реже остальных — иначе надоедает
+      const slow = (document.body.classList.contains('lite') ? 2 : 1) * (el.dataset.idle === 'sneeze' ? 3 : 1);
       timers.push(setTimeout(() => act(el), (9000 + Math.random() * 9000) * slow));
     };
     svgRef.current?.ownerDocument.querySelectorAll('.fair [data-idle]').forEach((el, k) => {
@@ -649,7 +648,6 @@ export default function Fair({ onClose }) {
 
   return createPortal(
     <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
-      {/* пока НЛО в небе — без новых салютов и сияния, потом они плавно возвращаются */}
       {/* пока НЛО в небе — без новых салютов и сияния */}
       <FairSky calm={ufoInSky} />
       <Fireworks loop area={0.3} className="fair-fireworks" paused={ufoInSky} />
@@ -680,6 +678,8 @@ export default function Fair({ onClose }) {
             <WheelSupports />
           </svg>
           <FairBulbs />
+          <FairWatchers />
+          <FairFamily />
           <SnowballFight />
           <FerrisWheel
             onCabin={cabinCb}

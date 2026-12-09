@@ -15,6 +15,18 @@ function audio() {
   return ctx;
 }
 
+// общая громкость всех эффектов: все звуки идут через один регулятор
+const VOLUME = 0.22;
+let master;
+function out(c) {
+  if (!master) {
+    master = c.createGain();
+    master.gain.value = VOLUME;
+    master.connect(c.destination);
+  }
+  return master;
+}
+
 function noise(c) {
   if (!noiseBuf) {
     noiseBuf = c.createBuffer(1, c.sampleRate * 0.4, c.sampleRate);
@@ -37,7 +49,7 @@ function puff(c, t, vol) {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-  src.connect(f).connect(g).connect(c.destination);
+  src.connect(f).connect(g).connect(out(c));
   src.start(t);
   src.stop(t + 0.25);
 }
@@ -59,7 +71,7 @@ function bell(c, t, f, vol) {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out(c));
   o.start(t);
   o.stop(t + 1.2);
 }
@@ -85,7 +97,7 @@ export function boop() {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(0.06, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out(c));
   o.start(t);
   o.stop(t + 0.2);
 }
@@ -147,36 +159,11 @@ export function ufoSound() {
   g.gain.linearRampToValueAtTime(0.045, t + 0.15);
   g.gain.setValueAtTime(0.045, t + 1.1);
   g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out(c));
   o.start(t);
   lfo.start(t);
   o.stop(t + 1.55);
   lfo.stop(t + 1.55);
-}
-
-/** «Апчхи!»: короткий вдох (шум снизу вверх) и резкий чих. */
-export function sneezeSound() {
-  const c = audio();
-  if (!c) return;
-  const t = c.currentTime + 0.02;
-  const breath = (at, from, to, len, vol) => {
-    const src = c.createBufferSource();
-    src.buffer = noise(c);
-    const f = c.createBiquadFilter();
-    f.type = 'bandpass';
-    f.Q.value = 1.4;
-    f.frequency.setValueAtTime(from, at);
-    f.frequency.exponentialRampToValueAtTime(to, at + len);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(vol, at + len * 0.6);
-    g.gain.exponentialRampToValueAtTime(0.001, at + len);
-    src.connect(f).connect(g).connect(c.destination);
-    src.start(at);
-    src.stop(at + len + 0.02);
-  };
-  breath(t, 500, 1400, 0.35, 0.03);
-  breath(t + 0.42, 2600, 900, 0.18, 0.1);
 }
 
 /** Покупка в ларьке: «дзинь-дзинь». */
@@ -210,7 +197,7 @@ export function boom() {
   const g = c.createGain();
   g.gain.setValueAtTime(0.16, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
-  src.connect(f).connect(g).connect(c.destination);
+  src.connect(f).connect(g).connect(out(c));
   src.start(t);
   src.stop(t + 0.4);
 }

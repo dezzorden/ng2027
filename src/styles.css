@@ -1516,3 +1516,30 @@ body.lite .modal-backdrop { backdrop-filter: none; }
 .crown-text { text-align: center; font-size: 17px; line-height: 1.45; margin: 10px 0 0; }
 @keyframes crown-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .crown-prize { animation: none; } }
+
+/* ===== Слоники вдалеке смотрят салют и семья за колесом ===== */
+.fair-watch, .fam-parents, .fam-kid, .fam-heart { position: absolute; will-change: transform; }
+.fair-watch svg, .fam-parents svg, .fam-kid svg, .fam-heart svg { width: 100%; height: 100%; overflow: visible; display: block; }
+/* головы задраны к небу (поворот у шеи) */
+.fair-watch .ep-head { transform-box: view-box; transform-origin: 96px 100px; transform: rotate(-16deg); }
+.fair-watchers.cheer .fair-watch { animation: watch-hop .42s ease-out 2 var(--d); }
+@keyframes watch-hop { 0%, 100% { transform: none; } 45% { transform: translateY(-26%); } }
+.fam-parents { transform-origin: 50% 100%; animation: fam-sway 5s ease-in-out infinite; }
+@keyframes fam-sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+.fam-kid { transform-origin: 50% 100%; animation: fam-kid 7s ease-out infinite; }
+@keyframes fam-kid { 0%, 78%, 100% { transform: none; } 82% { transform: translateY(-20%); } 86% { transform: none; } 90% { transform: translateY(-12%); } 94% { transform: none; } }
+.fam-heart { opacity: 0; transform-origin: 50% 100%; animation: fam-heart 7s ease-out infinite; }
+@keyframes fam-heart { 0%, 50% { opacity: 0; transform: scale(.4); } 58% { opacity: 1; transform: scale(1.15); } 66% { opacity: 1; transform: scale(1); } 90% { opacity: 0; transform: translateY(-120%) scale(.9); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fair-watch, .fam-parents, .fam-kid, .fam-heart { animation: none; } .fam-heart { opacity: 1; } }
+/* слонёнок смотрит вверх на родителей */
+.fam-kid .ep-head { transform-box: view-box; transform-origin: 96px 100px; transform: rotate(-14deg); }
+
+/* семью можно нажать — все машут */
+.fam-hit { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 40%; }
+.fam-hit:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.fam.waving .fam-kid { animation: fam-kid-hop .5s ease-out 3; }
+@keyframes fam-kid-hop { 50% { transform: translateY(-16%); } }
+.fam-hi { position: absolute; transform-origin: 50% 100%; animation: fam-hi 2.6s ease-out forwards; }
+.fam-hi svg { width: 100%; height: 100%; display: block; overflow: visible; }
+@keyframes fam-hi { 0% { opacity: 0; transform: scale(.5); } 12% { opacity: 1; transform: scale(1.08); } 20%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20%); } }
+@media (prefers-reduced-motion: reduce) { .fam.waving .fam-kid, .fam-hi { animation: none; } }

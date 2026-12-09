@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, LOOKS, POSE_VIEW } from './Elephant.jsx';
+import { FIRE_AT } from './Fireworks.jsx';
+import { boop } from '../lib/sfx.js';
 import { Aurora } from './SnowfallFun.jsx';
 
 // Атмосфера ярмарки, которая живёт сама, без кликов: снег с порывами ветра, гирлянды и фонари,
@@ -229,6 +231,120 @@ function FairPeopleImpl() {
   );
 }
 
+// ---------- вдалеке на вершине горы слоники смотрят салют ----------
+
+const WATCH_S = 0.16;
+const WATCHERS = [
+  { x: 681, y: 347, look: LOOKS[1], scarf: '#f4c95d' },
+  { x: 704, y: 334, look: LOOKS[4], scarf: '#6c4bd1' },
+  { x: 728, y: 348, look: LOOKS[2], scarf: '#2a9d8f', flip: true },
+];
+
+/** Головы подняты к небу; когда пускают ракету (или просто от восторга) — подпрыгивают. */
+function FairWatchersImpl() {
+  const box = useRef(null);
+  useEffect(() => {
+    if (reduceMotion()) return undefined;
+    let off = 0;
+    let idle = 0;
+    const cheer = () => {
+      const el = box.current;
+      if (!el || el.classList.contains('cheer')) return;
+      el.classList.add('cheer');
+      off = setTimeout(() => el.classList.remove('cheer'), 1400);
+    };
+    const wow = () => {
+      cheer();
+      idle = setTimeout(wow, 12000 + Math.random() * 10000);
+    };
+    idle = setTimeout(wow, 6000);
+    window.addEventListener(FIRE_AT, cheer);
+    return () => {
+      clearTimeout(off);
+      clearTimeout(idle);
+      window.removeEventListener(FIRE_AT, cheer);
+    };
+  }, []);
+  const w = ART_W * WATCH_S;
+  const h = ART_H * WATCH_S;
+  return (
+    <div className="fair-people fair-watchers" ref={box} aria-hidden>
+      {WATCHERS.map((m, i) => (
+        <div key={i} className="fair-watch" style={{ ...place(m.x - w / 2, m.y - h, w, h), '--d': `${i * 0.12}s` }}>
+          <svg viewBox={POSE_VIEW.wave} style={m.flip ? { transform: 'scaleX(-1)' } : undefined}>
+            <ElephantArt pose="wave" look={m.look} scarf={m.scarf} hold="none" waving={false} />
+          </svg>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------- семья за колесом обозрения: мама и папа обнялись щекой к щеке, между ними слонёнок ----------
+
+const FAM = { x: 300, y: 580, s: 0.32 };
+const DAD = LOOKS[3];
+const MOM = LOOKS[2];
+const KID = { tone: 'coral', hat: 'beanie', hatColor: '#f4c95d', eyes: 'happy', stripes: false };
+const FAM_W = 286; // ширина рисунка пары: папа смотрит вправо, мама (отражённая) — влево
+
+/** Нажали на семью — все трое машут лапками и здороваются. */
+function FairFamilyImpl() {
+  const [wave, setWave] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hello = (e) => {
+    e.stopPropagation(); // не запускать ракету и не «отдавать покупку» небу
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    boop();
+    setWave((n) => n + 1);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setWave(0), 2600);
+  };
+  const waving = wave > 0;
+  const s = FAM.s;
+  const pw = FAM_W * s;
+  const ph = 192 * s;
+  const kw = ART_W * s * 0.55;
+  const kh = ART_H * s * 0.55;
+  return (
+    <div className={`fair-people fam${waving ? ' waving' : ''}`} onClick={hello} onKeyDown={hello}>
+      <div className="fam-parents" style={place(FAM.x - pw / 2, FAM.y - ph, pw, ph)}>
+        <svg viewBox={`0 -10 ${FAM_W} 192`}>
+          {/* оба чуть наклонились друг к другу */}
+          <g transform="rotate(7 95 182)">
+            <ElephantArt pose="wave" look={DAD} scarf="#457bd6" hold="none" waving={waving} />
+          </g>
+          <g transform={`translate(${FAM_W} 0) scale(-1 1) rotate(7 95 182)`}>
+            <ElephantArt pose="wave" look={MOM} scarf="#ff8fab" hold="none" waving={waving} />
+          </g>
+        </svg>
+      </div>
+      <div className="fam-kid" style={place(FAM.x - kw / 2 + 4, FAM.y - kh + 2, kw, kh)}>
+        <svg viewBox={POSE_VIEW.wave}>
+          <ElephantArt pose="wave" look={KID} scarf="#8bc34a" hold="none" waving={waving} />
+        </svg>
+      </div>
+      {/* невидимая кнопка поверх семьи — для клавиатуры и экранных дикторов */}
+      <div className="fam-hit" role="button" tabIndex={0} aria-label="Семья слоников — помахать" style={place(FAM.x - pw / 2, FAM.y - ph, pw, ph)} />
+      {waving && (
+        <div key={wave} className="fam-hi" style={place(FAM.x - 40, FAM.y - ph - 34, 80, 22)}>
+          <svg viewBox="0 0 80 22">
+            <rect x="1" y="1" width="78" height="20" rx="10" fill="#fff" stroke="#f4c95d" strokeWidth="2" />
+            <text x="40" y="15.5" textAnchor="middle" fontSize="12" fontWeight="800" fill="#7a2a12" fontFamily="Nunito, sans-serif">Привет! 👋</text>
+          </svg>
+        </div>
+      )}
+      <div className="fam-heart" style={place(FAM.x - 9, FAM.y - ph - 12, 18, 18)}>
+        <svg viewBox="0 0 20 20">
+          <path d="M10 17 C2 11 1 7 3.5 4.5 C6 2 9 3.5 10 6 C11 3.5 14 2 16.5 4.5 C19 7 18 11 10 17Z" fill="#ff5d73" stroke="#fff" strokeWidth="1.4" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 // ---------- небо: падающие звёзды и северное сияние ----------
 
 /** calm — пока над ярмаркой НЛО: новое сияние не начинается, а идущее плавно гаснет. */
@@ -274,3 +390,5 @@ export const FairGlows = memo(FairGlowsImpl);
 export const SnowballFight = memo(SnowballFightImpl);
 export const FairPeople = memo(FairPeopleImpl);
 export const FairSky = memo(FairSkyImpl);
+export const FairWatchers = memo(FairWatchersImpl);
+export const FairFamily = memo(FairFamilyImpl);
