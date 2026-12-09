@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { ElephantHead, LOOKS } from './Elephant.jsx';
 import { chooChoo } from '../lib/sfx.js';
+import { unlock } from '../lib/secrets.js';
 
 // Снег — три слоя (дальний, средний, ближний). Каждый слой — один элемент с узором из снежинок,
 // который сдвигается вниз целиком: браузер двигает 3 слоя на видеокарте вместо 60 отдельных снежинок.
@@ -137,6 +138,7 @@ function Train() {
   const ref = useRef(null);
   const toot = () => {
     chooChoo();
+    unlock('train');
     const el = ref.current;
     el.classList.remove('toot');
     void el.offsetWidth; // перезапуск анимации дыма при повторном нажатии

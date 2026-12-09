@@ -49,14 +49,17 @@ function MagicCursor({ theme }) {
     };
     const move = (e) => {
       if (e.pointerType !== 'mouse') return;
-      if (last && Math.hypot(e.clientX - last[0], e.clientY - last[1]) < STEP) return;
+      // в лёгком режиме искорок вдвое меньше
+      const step = document.body.classList.contains('lite') ? STEP * 2 : STEP;
+      if (last && Math.hypot(e.clientX - last[0], e.clientY - last[1]) < step) return;
       last = [e.clientX, e.clientY];
       spark(e.clientX + (Math.random() - 0.5) * 8, e.clientY + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 24, th.fall * (0.6 + Math.random() * 0.8), th.size + Math.random() * 7);
     };
     const down = (e) => {
       if (e.pointerType !== 'mouse') return;
-      for (let i = 0; i < BURST; i++) {
-        const a = (i / BURST) * Math.PI * 2 + Math.random() * 0.4;
+      const n = document.body.classList.contains('lite') ? BURST / 2 : BURST;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
         const d = 26 + Math.random() * 22;
         spark(e.clientX, e.clientY, Math.cos(a) * d, Math.sin(a) * d, th.size + 1 + Math.random() * 6);
       }

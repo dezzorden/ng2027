@@ -1,10 +1,13 @@
 // Короткие тихие звуки, синтезированные Web Audio — без файлов.
+import { soundOn } from './prefs.js';
+
 // AudioContext создаётся при первом нажатии (браузеры разрешают звук только после действия пользователя).
 
 let ctx;
 let noiseBuf;
 
 function audio() {
+  if (!soundOn()) return null; // звуки эффектов выключены (🔇)
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx ??= new AC();
@@ -122,4 +125,92 @@ export function moonChime() {
   if (!c) return;
   const t = c.currentTime + 0.02;
   [392, 493.9, 587.3, 784].forEach((f, i) => bell(c, t + i * 0.22, f, 0.04));
+}
+
+/** НЛО: «уи-у-у» — синусоида с вибрато, которая плывёт вверх и вниз. */
+export function ufoSound() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  const o = c.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(520, t);
+  o.frequency.linearRampToValueAtTime(980, t + 0.6);
+  o.frequency.linearRampToValueAtTime(640, t + 1.3);
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 7;
+  const depth = c.createGain();
+  depth.gain.value = 26;
+  lfo.connect(depth).connect(o.frequency);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.045, t + 0.15);
+  g.gain.setValueAtTime(0.045, t + 1.1);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + 1.55);
+  lfo.stop(t + 1.55);
+}
+
+/** «Апчхи!»: короткий вдох (шум снизу вверх) и резкий чих. */
+export function sneezeSound() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  const breath = (at, from, to, len, vol) => {
+    const src = c.createBufferSource();
+    src.buffer = noise(c);
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(from, at);
+    f.frequency.exponentialRampToValueAtTime(to, at + len);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + len * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, at + len);
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(at);
+    src.stop(at + len + 0.02);
+  };
+  breath(t, 500, 1400, 0.35, 0.03);
+  breath(t + 0.42, 2600, 900, 0.18, 0.1);
+}
+
+/** Покупка в ларьке: «дзинь-дзинь». */
+export function coin() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.01;
+  bell(c, t, 1318.5, 0.04);
+  bell(c, t + 0.09, 1975.5, 0.035);
+}
+
+/** Найден секрет: волшебная лесенка вверх. */
+export function secretSound() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  [784, 988, 1175, 1568, 1976, 2349].forEach((f, i) => bell(c, t + i * 0.07, f, 0.04));
+}
+
+/** Хлопок салюта: низкий глухой «бум». */
+export function boom() {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + 0.01;
+  const src = c.createBufferSource();
+  src.buffer = noise(c);
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(900, t);
+  f.frequency.exponentialRampToValueAtTime(120, t + 0.35);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.16, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(t + 0.4);
 }

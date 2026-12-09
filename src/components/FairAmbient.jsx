@@ -249,7 +249,8 @@ function FairSkyImpl({ calm = false }) {
       if (calmRef.current) return later(5000, glow); // НЛО ещё здесь — сияние попозже
       setAurora((n) => n + 1);
       later(10000, () => setAurora(0));
-      later(40000 + Math.random() * 20000, glow);
+      // в лёгком режиме сияние вдвое реже
+      later((40000 + Math.random() * 20000) * (document.body.classList.contains('lite') ? 2 : 1), glow);
     };
     later(3000, shoot);
     later(8000, glow);

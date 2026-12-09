@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
+import { jingle } from '../lib/sfx.js';
 
 // Жизнь на ярмарке без кликов: каток, Дед Мороз-слоник, новогодний отсчёт; плюс конфетти для кликов.
 
@@ -284,6 +285,7 @@ function SantaWalkImpl({ buyers, posRef, say }) {
       if (next.pop >= 0) {
         const fella = document.querySelector(`[data-drop="el-${next.pop}"] .fair-dance`);
         fella?.classList.add('santa-joy');
+        jingle();
         setTimeout(() => fella?.classList.remove('santa-joy'), 1000);
       }
       lastKey.current = key;

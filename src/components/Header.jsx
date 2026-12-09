@@ -6,11 +6,18 @@ const LINKS = [
 
 import brandLogo from '../assets/webtech-logo.svg';
 import { SNOWFALL_PATH } from '../lib/router.js';
+import { unlock } from '../lib/secrets.js';
+import QuickBar from './QuickBar.jsx';
 
 const openFair = (e) => {
   e.preventDefault();
   e.stopPropagation();
   window.dispatchEvent(new Event('open-fair'));
+};
+/** Пасхалка: ёлочка в шапке тоже открывает ярмарку. */
+const treeFair = (e) => {
+  openFair(e);
+  unlock('logo-tree');
 };
 
 export default function Header({ route }) {
@@ -26,12 +33,9 @@ export default function Header({ route }) {
           role="button"
           tabIndex={0}
           aria-label="Секрет"
-          onClick={openFair}
+          onClick={treeFair}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              window.dispatchEvent(new Event('open-fair'));
-            }
+            if (e.key === 'Enter' || e.key === ' ') treeFair(e);
           }}
         >
           🎄
@@ -45,9 +49,12 @@ export default function Header({ route }) {
           </a>
         ))}
       </nav>
-      <a className="snow-toggle" href={`#${SNOWFALL_PATH}`} title="Хоровод слоников и снегопад из снежинок">
-        ❄️<span>Мой снегопад</span>
-      </a>
+      <div className="header-right">
+        <QuickBar />
+        <a className="snow-toggle" href={`#${SNOWFALL_PATH}`} title="Хоровод слоников и снегопад из снежинок">
+          ❄️<span>Мой снегопад</span>
+        </a>
+      </div>
     </header>
   );
 }

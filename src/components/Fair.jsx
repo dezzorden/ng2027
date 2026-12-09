@@ -1,5 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { memoData } from '../lib/memo.js';
+import { watchSpeed } from '../lib/prefs.js';
+import { unlock } from '../lib/secrets.js';
+import { boom, coin, pop, sneezeSound, ufoSound } from '../lib/sfx.js';
+import QuickBar from './QuickBar.jsx';
+import { toast } from './Toasts.jsx';
 import { createPortal } from 'react-dom';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import { WebTechTree } from './WebTechTree.jsx';
@@ -285,8 +290,12 @@ function useIdle(svgRef) {
       if (!busy) {
         el.classList.add('act');
         timers.push(setTimeout(() => el.classList.remove('act'), IDLE_MS));
+        // «Апчхи!» появляется на ~54% анимации; в звуке перед чихом ещё вдох 0,4 с
+        if (el.dataset.idle === 'sneeze') timers.push(setTimeout(sneezeSound, 1000));
       }
-      timers.push(setTimeout(() => act(el), 9000 + Math.random() * 9000));
+      // в лёгком режиме — вдвое реже (SVG-анимация перерисовывает сцену)
+      const slow = document.body.classList.contains('lite') ? 2 : 1;
+      timers.push(setTimeout(() => act(el), (9000 + Math.random() * 9000) * slow));
     };
     svgRef.current?.ownerDocument.querySelectorAll('.fair [data-idle]').forEach((el, k) => {
       timers.push(setTimeout(() => act(el), 2500 + k * 2300 + Math.random() * 1500));
@@ -405,6 +414,7 @@ export default function Fair({ onClose }) {
   }, [onClose]);
 
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => watchSpeed(() => toast('🍃 Компьютер не успевает — включил лёгкий режим. Кнопка 🍃 вверху вернёт всю красоту')), []);
 
   /** Экранная точка → координаты сцены. */
   const toScene = useCallback((clientX, clientY) => {
@@ -440,11 +450,15 @@ export default function Fair({ onClose }) {
     confettiAt(el);
     const next = [...found, id];
     setFound(next);
-    if (next.length >= GIFTS_TOTAL) window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { finale: true } }));
+    if (next.length >= GIFTS_TOTAL) {
+      window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { finale: true } }));
+      unlock('gift-hunt');
+    }
   };
   const onPrize = useCallback(() => {
     localStorage.setItem(PRIZE_KEY, '1');
     setPrize(true);
+    unlock('tir');
   }, []);
 
   const addToBasket = (item) =>
@@ -459,6 +473,7 @@ export default function Fair({ onClose }) {
     setSales((s) => ({ ...s, [stall.x]: { id, item } }));
     later(() => setSales((s) => (s[stall.x]?.id === id ? { ...s, [stall.x]: null } : s)), 1600);
     addToBasket(item);
+    coin();
   };
 
   const showNote = (text) => {
@@ -488,7 +503,9 @@ export default function Fair({ onClose }) {
         at = toScene(r.left + r.width / 2, r.top);
         target.classList.add('fw-fed');
         later(() => target.classList.remove('fw-fed'), 2400);
+        if (kind.startsWith('wk-')) unlock('feed-walker');
       }
+      pop();
       setFed({ key: kind, id, text: thanks(item), at });
       later(() => setFed((f) => (f?.id === id ? null : f)), 2400);
     }
@@ -529,6 +546,7 @@ export default function Fair({ onClose }) {
     const id = ++nextId.current;
     askN.current = (askN.current + 1) % list.length;
     setFed({ key, id, text: list[askN.current], ask: !playing });
+    if (playing) unlock('dance');
     later(() => setFed((f) => (f?.id === id ? null : f)), 2400);
     if (!playing) {
       const player = document.querySelector('.player');
@@ -546,6 +564,8 @@ export default function Fair({ onClose }) {
     const T = UFO_TIMES;
     const walk = walkMs(BUYERS[i].x);
     setUfo({ i, phase: 'in' });
+    ufoSound();
+    unlock('ufo');
     later(() => setUfo({ i, phase: 'beam' }), T.beam);
     later(() => {
       setUfo({ i, phase: 'out' });
@@ -585,6 +605,7 @@ export default function Fair({ onClose }) {
     confettiAt(el);
     setUfoGift(null);
     addToBasket(UFO_ITEM);
+    unlock('ufo-gift');
     showNote(`${UFO_ITEM} Подарок от инопланетян — в корзинке! 👽`);
   };
 
@@ -612,7 +633,9 @@ export default function Fair({ onClose }) {
     if (clicks.current.length >= 4) {
       clicks.current = [];
       window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { finale: true } }));
+      unlock('finale');
     } else {
+      boom();
       window.dispatchEvent(new CustomEvent(FIRE_AT, { detail: { x: e.clientX, y: e.clientY } }));
     }
   };
@@ -627,6 +650,7 @@ export default function Fair({ onClose }) {
   return createPortal(
     <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
       {/* пока НЛО в небе — без новых салютов и сияния, потом они плавно возвращаются */}
+      {/* пока НЛО в небе — без новых салютов и сияния */}
       <FairSky calm={ufoInSky} />
       <Fireworks loop area={0.3} className="fair-fireworks" paused={ufoInSky} />
       <MagicCursor theme="fair" />
@@ -794,6 +818,7 @@ export default function Fair({ onClose }) {
         {basketItems.length > 0 && !game && (
           <Basket items={basketItems} selected={selected} onSelect={setSelected} onDrop={dropItem} />
         )}
+        <QuickBar top />
         <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">✕</button>
       </div>
       {menu && !game && <GamesMenu pos={menu} onStart={startGame} onClose={() => setMenu(null)} />}

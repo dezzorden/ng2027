@@ -9,6 +9,7 @@ import { galleryDb, uid } from '../lib/db.js';
 import { navigate } from '../lib/router.js';
 import Modal from '../components/Modal.jsx';
 import WorkButton from '../components/WorkButton.jsx';
+import Postcard from '../components/Postcard.jsx';
 import { toast } from '../components/Toasts.jsx';
 import Elephant, { LOOKS } from '../components/Elephant.jsx';
 import { celebrate } from '../lib/celebrate.js';
@@ -51,6 +52,7 @@ export default function SnowflakePage({ editId }) {
   const [hover, setHover] = useState(null);
   const [title, setTitle] = useState('');
   const [saveOpen, setSaveOpen] = useState(false);
+  const [card, setCard] = useState(false);
 
   const svgRef = useRef(null);
   const drag = useRef(null);
@@ -318,6 +320,7 @@ export default function SnowflakePage({ editId }) {
             <button className="btn ghost wide" onClick={() => printTemplate({ cuts, rays, title: title || 'Снежинка' })}>
               🖨 Распечатать шаблон
             </button>
+            <button className="btn ghost wide" onClick={() => setCard(true)} disabled={!cuts.length}>💌 Сделать открытку</button>
             <button className="btn primary" onClick={() => setSaveOpen(true)} disabled={!cuts.length}>💾 Сохранить</button>
           </div>
         </aside>
@@ -394,6 +397,7 @@ export default function SnowflakePage({ editId }) {
         </div>
       </div>
 
+      {card && <Postcard svg={resultSvg} picBg={bg} title={title || 'Снежинка'} onClose={() => setCard(false)} />}
       {saveOpen && (
         <SaveDialog
           svg={resultSvg}

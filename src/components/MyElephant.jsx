@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ElephantArt, POSE_VIEW, TONE_COLORS } from './Elephant.jsx';
+import { allFound, useSecrets } from '../lib/secrets.js';
 
 // «Мой слоник»: посетитель наряжает своего слоника, и тот встаёт в хоровод вокруг ёлки с табличкой-именем.
 // Наряд хранится только в этом браузере (localStorage).
@@ -14,6 +15,8 @@ const HATS = [
   ['bow', '🎀', 'Бантик'],
   ['earmuffs', '🎧', 'Наушники'],
 ];
+// награда за все секреты из альбома
+const CROWN = ['crown', '👑', 'Корона за все секреты'];
 const HAT_COLORS = ['#2a9d8f', '#457bd6', '#f4c95d', '#ff6fae', '#b388ff', '#e63946', '#ffffff'];
 const SCARF_COLORS = ['#6c4bd1', '#2a9d8f', '#e85d9a', '#457bd6', '#f4a261', '#8bc34a', '#e63946', '#f4c95d'];
 const EYES = [
@@ -37,7 +40,7 @@ export function readMine() {
     return {
       name: String(v.name || '').slice(0, NAME_MAX),
       tone: TONE_COLORS[v.tone] ? v.tone : DEFAULT.tone,
-      hat: HATS.some(([h]) => h === v.hat) ? v.hat : 'none',
+      hat: HATS.some(([h]) => h === v.hat) || (v.hat === 'crown' && allFound()) ? v.hat : 'none',
       hatColor: HAT_COLORS.includes(v.hatColor) ? v.hatColor : DEFAULT.hatColor,
       scarf: SCARF_COLORS.includes(v.scarf) ? v.scarf : DEFAULT.scarf,
       eyes: EYES.some(([e]) => e === v.eyes) ? v.eyes : 'open',
@@ -113,6 +116,7 @@ function Chips({ label, items, value, onChange }) {
 /** Примерочная: слева слоник машет лапкой, справа — наряд. */
 export function Wardrobe({ initial, onSave, onRemove, onClose }) {
   const [v, setV] = useState(() => initial || DEFAULT);
+  const crown = allFound(useSecrets());
   const set = (k) => (val) => setV((o) => ({ ...o, [k]: val }));
   const nameRef = useRef(null);
   useEffect(() => {
@@ -157,7 +161,7 @@ export function Wardrobe({ initial, onSave, onRemove, onClose }) {
               <input ref={nameRef} className="mw-name" value={v.name} maxLength={NAME_MAX} placeholder="Как зовут слоника?" onChange={(e) => set('name')(e.target.value)} />
             </label>
             <Swatches label="Цвет" colors={Object.entries(TONE_COLORS)} value={v.tone} onChange={set('tone')} names={TONE_NAMES} />
-            <Chips label="Шапка" items={HATS} value={v.hat} onChange={set('hat')} />
+            <Chips label="Шапка" items={crown ? [...HATS, CROWN] : HATS} value={v.hat} onChange={set('hat')} />
             {hatHasColor && <Swatches label="Цвет шапки" colors={HAT_COLORS} value={v.hatColor} onChange={set('hatColor')} />}
             <Swatches label="Шарф" colors={SCARF_COLORS} value={v.scarf} onChange={set('scarf')} />
             <Chips label="Глаза" items={EYES} value={v.eyes} onChange={set('eyes')} />

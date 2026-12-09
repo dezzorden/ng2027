@@ -5,6 +5,8 @@ import { CELEBRATE } from '../lib/celebrate.js';
 export const FIRE_AT = 'fire-at';
 
 const COLORS = ['#f4c95d', '#e63946', '#2a9d8f', '#8ecae6', '#ff8fab', '#b388ff', '#ffffff'];
+// лёгкий режим: салют на ярмарке реже и из меньшего числа искр
+const isLite = () => document.body.classList.contains('lite');
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -31,6 +33,7 @@ function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused 
     let raf = 0;
     let until = loop ? Infinity : 0;
     let nextLaunch = 0;
+    let napTimer = 0; // лёгкий режим: между залпами кадры не рисуем вовсе
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
@@ -50,7 +53,7 @@ function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused 
       });
     };
     const burst = (r) => {
-      const n = r.big ? 96 : 64;
+      const n = (r.big ? 96 : 64) * (isLite() ? 0.6 : 1);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
         const v = (2.2 + Math.random() * 2.6) * dpr * (r.big ? 1.4 : 1);
@@ -62,7 +65,7 @@ function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (t < until && t > nextLaunch && !pausedRef.current) {
         launch();
-        nextLaunch = t + (loop ? 700 : 350) + Math.random() * 500;
+        nextLaunch = t + (loop && isLite() ? 3500 + Math.random() * 3000 : (loop ? 700 : 350) + Math.random() * 500);
       }
       rockets = rockets.filter((r) => {
         r.y -= 9 * dpr;
@@ -88,7 +91,12 @@ function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused 
         ctx.globalAlpha = 1;
         return p.life > 0;
       });
-      if (rockets.length || parts.length || (t < until && !pausedRef.current)) raf = requestAnimationFrame(tick);
+      const resting = loop && isLite() && !rockets.length && !parts.length;
+      if (resting && !pausedRef.current) {
+        raf = 0;
+        clearTimeout(napTimer);
+        napTimer = setTimeout(() => wake.current?.(), Math.max(0, nextLaunch - t));
+      } else if (rockets.length || parts.length || (t < until && !pausedRef.current)) raf = requestAnimationFrame(tick);
       else raf = 0;
     };
 
@@ -124,6 +132,7 @@ function Fireworks({ loop = false, area = 0.45, className = 'fireworks', paused 
 
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(napTimer);
       window.removeEventListener('resize', resize);
       window.removeEventListener(CELEBRATE, start);
       window.removeEventListener(FIRE_AT, fireAt);

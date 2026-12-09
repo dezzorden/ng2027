@@ -8,6 +8,10 @@ import { celebrate } from '../lib/celebrate.js';
 import { boop, chime, jingle, melody, moonChime, pop } from '../lib/sfx.js';
 import { ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
 import MagicCursor from './MagicCursor.jsx';
+import QuickBar from './QuickBar.jsx';
+import { unlock } from '../lib/secrets.js';
+import { watchSpeed } from '../lib/prefs.js';
+import { toast } from './Toasts.jsx';
 import Fireworks from './Fireworks.jsx';
 import { Wardrobe, lookOf, readMine, saveMine } from './MyElephant.jsx';
 import { Forest, Hill, House, LetterForm, Mailbox, Sledder, Snowman, WishStars, addLetter, readLetters } from './SnowfallSides.jsx';
@@ -632,6 +636,7 @@ export default function Snowfall({ onClose }) {
   const { urls, mine, all, loading } = useFlakeUrls(source);
   const refs = useRef([]);
   useRoundDance(refs);
+  useEffect(() => watchSpeed(() => toast('🍃 Компьютер не успевает — включил лёгкий режим. Кнопка 🍃 вверху вернёт всю красоту')), []);
   const [party, setParty] = useState(0);
   const [level, setLevel] = useState(readLevel);
   const windRef = useRef(null);
@@ -671,6 +676,7 @@ export default function Snowfall({ onClose }) {
   };
   const moon = () => {
     moonChime();
+    unlock('snow-moon');
     setAurora((n) => n + 1);
     clearTimeout(auroraTimer.current);
     auroraTimer.current = setTimeout(() => setAurora(0), 9500);
@@ -678,6 +684,7 @@ export default function Snowfall({ onClose }) {
   // сани: подарок падает на снег и рассыпается конфетти с пожеланием
   const sleighDrop = (x, y) => {
     jingle();
+    unlock('sleigh');
     const ground = window.innerHeight * 0.86;
     const fall = Math.max(60, ground - y);
     addFx(fxDrop(x, y, fall));
@@ -771,6 +778,7 @@ export default function Snowfall({ onClose }) {
   const [letterOpen, setLetterOpen] = useState(false);
   refs.current.mail = () => setLetterOpen(true);
   const sendLetter = (text) => {
+    unlock('letter');
     setLetterOpen(false);
     const [next, star] = addLetter(letters, text);
     const box = refs.current.mailbox?.getBoundingClientRect();
@@ -788,6 +796,12 @@ export default function Snowfall({ onClose }) {
     addFx(fxSay(Math.min(Math.max(r.left + r.width / 2, 160), window.innerWidth - 160), r.top - 4, s.t, 4000));
   };
   const [myEl, setMyEl] = useState(readMine);
+  // наряд поменяли снаружи (например, надели корону из окна «Все секреты найдены»)
+  useEffect(() => {
+    const sync = () => setMyEl(readMine());
+    window.addEventListener('my-elephant', sync);
+    return () => window.removeEventListener('my-elephant', sync);
+  }, []);
   const [wardrobe, setWardrobe] = useState(false);
   const myLook = useMemo(() => myEl && lookOf(myEl), [myEl]);
   const saveMyEl = (v) => {
@@ -887,6 +901,7 @@ export default function Snowfall({ onClose }) {
           <button type="button" className="sfall-my" onClick={() => setWardrobe(true)} aria-label="Мой слоник" title="Наряди своего слоника">
             🐘<span> Мой слоник</span>
           </button>
+          <QuickBar top />
           <button className="icon-btn big" onClick={onClose} aria-label="Закрыть">
             ✕
           </button>

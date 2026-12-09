@@ -83,6 +83,15 @@ function Hat({ kind, color }) {
         <circle cx="68" cy="38" r="1.6" fill="#fff" opacity=".7" /><circle cx="92" cy="38" r="1.6" fill="#fff" opacity=".7" />
       </g>
     );
+  if (kind === 'crown')
+    return (
+      <g transform="rotate(-8 97 40)">
+        <path d="M70 46 L72 18 L84 32 L97 12 L110 32 L122 18 L124 46 Z" fill="#ffd23f" stroke="#a86b00" strokeWidth="2.5" strokeLinejoin="round" />
+        <rect x="69" y="40" width="56" height="9" rx="3" fill="#f4b400" stroke="#a86b00" strokeWidth="2.5" />
+        <circle cx="97" cy="44.5" r="3.4" fill="#e63946" /><circle cx="82" cy="44.5" r="2.6" fill="#2a9d8f" /><circle cx="112" cy="44.5" r="2.6" fill="#457bd6" />
+        <circle cx="72" cy="17" r="3" fill="#fff6c8" /><circle cx="97" cy="11" r="3.4" fill="#fff6c8" /><circle cx="122" cy="17" r="3" fill="#fff6c8" />
+      </g>
+    );
   if (kind === 'earmuffs')
     return (
       <g>
@@ -448,6 +457,13 @@ function ElephantHeadImpl({ hat, scarf = '#6c4bd1', flip = false, look = {} }) {
         <g transform="translate(-6 -16) rotate(-18)">
           <path d="M0 0 L-8 -5 Q-10 0 -8 5 Z M0 0 L8 -5 Q10 0 8 5 Z" fill={c} />
           <circle r="2.6" fill={c} />
+        </g>
+      )}
+      {kind === 'crown' && (
+        <g transform="rotate(-8)">
+          <path d="M-14 -9 L-13 -25 L-6 -17 L0 -29 L6 -17 L13 -25 L14 -9 Z" fill="#ffd23f" stroke="#a86b00" strokeWidth="1.4" strokeLinejoin="round" />
+          <rect x="-15" y="-12" width="30" height="5" rx="2" fill="#f4b400" stroke="#a86b00" strokeWidth="1.4" />
+          <circle cy="-9.5" r="1.8" fill="#e63946" />
         </g>
       )}
       {kind === 'earmuffs' && (
