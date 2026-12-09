@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGallery, useIsAdmin } from '../hooks/useStore.js';
-import { galleryDb, isMine } from '../lib/db.js';
+import { galleryDb, isLiked, isMine, toggleLike } from '../lib/db.js';
 import { downloadDataUrl, safeFileName, svgToDataUrl, svgToPng } from '../lib/svg.js';
 import { toast } from '../components/Toasts.jsx';
 import { printTemplate } from '../lib/snowflakePrint.js';
@@ -26,12 +26,59 @@ const kindOf = (item) => item.kind || 'coloring';
 const isFlake = (item) => kindOf(item) === 'snowflake';
 const thumbStyle = (item) => (isFlake(item) ? { background: item.snowflake?.bg } : undefined);
 
+/** Сердечки: свежие числа после нажатия поверх того, что пришло с сервера. */
+function useLikes() {
+  const [over, setOver] = useState({});
+  const [busy, setBusy] = useState(null);
+  const like = async (id) => {
+    if (busy) return;
+    setBusy(id);
+    try {
+      const r = await toggleLike(id);
+      setOver((o) => ({ ...o, [id]: { likes: r.likes, likesDay: r.likesDay, liked: r.liked } }));
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const info = (item) => over[item.id] || { likes: item.likes || 0, likesDay: item.likesDay || 0, liked: isLiked(item.id) };
+  return { info, like };
+}
+
+function LikeButton({ item, likes, big = false }) {
+  const { liked, likes: n } = likes.info(item);
+  return (
+    <button
+      type="button"
+      className={`like-btn${liked ? ' liked' : ''}${big ? ' big' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        likes.like(item.id);
+      }}
+      aria-pressed={liked}
+      aria-label={liked ? `Убрать сердечко (${n})` : `Поставить сердечко (${n})`}
+      title={liked ? 'Убрать сердечко' : 'Нравится!'}
+    >
+      <span aria-hidden>{liked ? '❤️' : '🤍'}</span>
+      {n > 0 && <b>{n}</b>}
+    </button>
+  );
+}
+
 export default function GalleryPage({ tab: tabId = 'all' }) {
   const all = useGallery();
   const [openId, setOpenId] = useState(null);
   const urls = useMemo(() => new Map((all || []).map((i) => [i.id, svgToDataUrl(i.svg)])), [all]);
+  const likes = useLikes();
 
   if (!all) return <div className="page loading">Загружаем галерею…</div>;
+
+  // «Работа дня» — больше всего сердечек за последние сутки (при равенстве — более новая)
+  const top = all.reduce((b, i) => {
+    const d = likes.info(i).likesDay;
+    return d > 0 && (!b || d > b.d) ? { item: i, d } : b;
+  }, null);
 
   const tab = TABS.find((t) => t.id === tabId) || TABS[0];
   const items = tab.kind ? all.filter((i) => kindOf(i) === tab.kind) : all;
@@ -61,6 +108,28 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
         ))}
       </nav>
 
+      {top && (
+        <button
+          type="button"
+          className="day-work"
+          onClick={() => {
+            if (!items.some((i) => i.id === top.item.id)) window.location.hash = '#/gallery';
+            setOpenId(top.item.id);
+          }}
+        >
+          <div className={`day-thumb ${isFlake(top.item) ? 'sf' : ''}`} style={thumbStyle(top.item)}>
+            <img src={urls.get(top.item.id)} alt="" />
+          </div>
+          <div className="day-text">
+            <span className="day-label">👑 Работа дня</span>
+            <b>{top.item.title}</b>
+            <span>
+              ❤️ {top.d} {top.d % 10 === 1 && top.d % 100 !== 11 ? 'сердечко' : top.d % 10 >= 2 && top.d % 10 <= 4 && (top.d % 100 < 10 || top.d % 100 >= 20) ? 'сердечка' : 'сердечек'} за сутки
+            </span>
+          </div>
+        </button>
+      )}
+
       {!items.length ? (
         <div className="empty">
           <h2>Здесь пока пусто</h2>
@@ -70,21 +139,25 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
       ) : (
         <div className="cards gallery">
           {items.map((item) => (
-            <button key={item.id} className="card gallery-card" onClick={() => setOpenId(item.id)}>
-              <div className={`thumb ${isFlake(item) ? 'sf' : ''}`} style={thumbStyle(item)}>
-                <img src={urls.get(item.id)} alt={item.title} loading="lazy" />
-              </div>
-              <div className="card-body column">
-                <span className="card-title">{item.title}</span>
-                <span className="card-date">{fmtDate(item.createdAt)}</span>
-              </div>
-            </button>
+            <div key={item.id} className="gallery-item">
+              <button className="card gallery-card" onClick={() => setOpenId(item.id)}>
+                <div className={`thumb ${isFlake(item) ? 'sf' : ''}`} style={thumbStyle(item)}>
+                  <img src={urls.get(item.id)} alt={item.title} loading="lazy" />
+                </div>
+                <div className="card-body column">
+                  <span className="card-title">{top?.item.id === item.id ? '👑 ' : ''}{item.title}</span>
+                  <span className="card-date">{fmtDate(item.createdAt)}</span>
+                </div>
+              </button>
+              <LikeButton item={item} likes={likes} />
+            </div>
           ))}
         </div>
       )}
 
       {openIndex >= 0 && (
         <Viewer
+          likes={likes}
           item={items[openIndex]}
           url={urls.get(items[openIndex].id)}
           hasPrev={openIndex > 0}
@@ -110,7 +183,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
   );
 }
 
-function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete }) {
+function Viewer({ likes, item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete }) {
   const ref = useRef(null);
   const isAdmin = useIsAdmin();
   const [isFs, setIsFs] = useState(false);
@@ -159,6 +232,7 @@ function Viewer({ item, url, hasPrev, hasNext, onPrev, onNext, onClose, onDelete
           <span>{item.pageTitle} · {fmtDate(item.createdAt)}</span>
         </div>
         <div className="viewer-actions">
+          <LikeButton item={item} likes={likes} big />
           {isFlake(item) && (
             <button className="btn ghost" onClick={() => printTemplate({ ...item.snowflake, title: item.title })}>🖨 Шаблон</button>
           )}

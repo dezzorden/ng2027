@@ -4,6 +4,7 @@ import { watchSpeed } from '../lib/prefs.js';
 import { unlock } from '../lib/secrets.js';
 import { boom, coin, pop, ufoSound } from '../lib/sfx.js';
 import QuickBar from './QuickBar.jsx';
+import MandarinGame from './FairMandarin.jsx';
 import { toast } from './Toasts.jsx';
 import { createPortal } from 'react-dom';
 import { ElephantArt, ElephantHead, LOOKS, toneStyle } from './Elephant.jsx';
@@ -301,6 +302,20 @@ function useIdle(svgRef) {
     });
     return () => timers.forEach(clearTimeout);
   }, [svgRef]);
+}
+
+/**
+ * Время суток на ярмарке — по часам посетителя: утро 7–11, день 11–15, вечер 15–19, ночь 19–7.
+ * Небо, горы и звёзды перекрашивает CSS по атрибуту data-time; проверяем раз в минуту.
+ */
+const daytime = (h = new Date().getHours()) => (h >= 7 && h < 11 ? 'morning' : h >= 11 && h < 15 ? 'day' : h >= 15 && h < 19 ? 'evening' : 'night');
+function useDaytime() {
+  const [time, setTime] = useState(daytime);
+  useEffect(() => {
+    const id = setInterval(() => setTime(daytime()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  return time;
 }
 
 const WISHES = [
@@ -644,10 +659,11 @@ export default function Fair({ onClose }) {
   const rinkFed = useMemo(() => (fed?.key.startsWith('sk-') ? { i: Number(fed.key.slice(3)), id: fed.id, text: fed.text } : null), [fed]);
   const basketItems = Object.entries(basket);
   const ufoInSky = Boolean(ufo && ['in', 'beam', 'out'].includes(ufo.phase));
+  const time = useDaytime();
   const wishW = wish ? wish.text.length * 8.4 + 36 : 0;
 
   return createPortal(
-    <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
+    <div className={`fair${game ? ` game-${game}` : ''}${selected ? ' holding' : ''}`} data-time={time} role="dialog" aria-modal="true" aria-label="Новогодняя ярмарка WebTech">
       {/* пока НЛО в небе — без новых салютов и сияния */}
       <FairSky calm={ufoInSky} />
       <Fireworks loop area={0.3} className="fair-fireworks" paused={ufoInSky} />
@@ -662,15 +678,17 @@ export default function Fair({ onClose }) {
                 <stop offset="1" stopColor="#ffd88a" stopOpacity="0" />
               </radialGradient>
             </defs>
-            {STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" className={i % 4 ? undefined : 'twinkle'} />)}
+            <g className="fair-stars">
+              {STARS.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" className={i % 4 ? undefined : 'twinkle'} />)}
+            </g>
             {/* луна — открывает меню мини-игр */}
             <g className={`fair-moon${menu ? ' open' : ''}`} data-moon="" {...act(openMenu, 'Мини-игры')}>
               <circle className="moon-glow" cx="1080" cy="90" r="46" />
               <circle cx="1080" cy="90" r="34" fill="#fff6d5" />
-              <circle cx="1094" cy="80" r="30" fill="#152c57" opacity=".9" />
+              <circle className="moon-bite" cx="1094" cy="80" r="30" fill="#152c57" opacity=".9" />
             </g>
             {/* горы и лес */}
-            <path d="M-600 700V470H0L140 360L260 430L420 320L560 440L700 330L860 430L1000 340L1200 450H1800V700Z" fill="#3c5f95" />
+            <path className="fair-mtn" d="M-600 700V470H0L140 360L260 430L420 320L560 440L700 330L860 430L1000 340L1200 450H1800V700Z" fill="#3c5f95" />
             <path d="M140 360L172 386L150 384L126 372ZM420 320L456 350L430 346L396 340ZM700 330L736 360L708 356L676 350ZM1000 340L1034 368L1008 364L978 358Z" fill="#eaf2ff" />
             <path d="M-600 700V520H0Q300 470 600 510T1200 500H1800V700Z" fill="#dfe9f8" />
             <FairWires />
@@ -823,6 +841,7 @@ export default function Fair({ onClose }) {
       </div>
       {menu && !game && <GamesMenu pos={menu} onStart={startGame} onClose={() => setMenu(null)} />}
       {game === 'snow' && <SnowCatch round={round} onAgain={() => startGame('snow')} onExit={exitGame} />}
+      {game === 'mandarin' && <MandarinGame round={round} onAgain={() => startGame('mandarin')} onExit={exitGame} />}
       {game === 'gifts' && <GiftHuntHud found={found} round={round} onAgain={() => startGame('gifts')} onExit={exitGame} />}
       {game === 'tir' && <TirHud tir={tir} onAgain={() => startGame('tir')} onExit={exitGame} onPrize={onPrize} />}
       {note && (

@@ -154,3 +154,49 @@ export const tracksDb = makeStore('tracks', {
 export const uid = () =>
   (crypto.randomUUID && crypto.randomUUID()) ||
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+// ---------- сердечки работам ----------
+
+const VOTER_STORAGE = 'gallery-voter';
+const LIKED_STORAGE = 'gallery-liked';
+
+/** Случайный токен этого браузера: по нему сервер считает один голос на работу. */
+function voter() {
+  try {
+    let v = localStorage.getItem(VOTER_STORAGE);
+    if (!v) localStorage.setItem(VOTER_STORAGE, (v = uid()));
+    return v;
+  } catch {
+    return uid();
+  }
+}
+function likedIds() {
+  try {
+    return JSON.parse(localStorage.getItem(LIKED_STORAGE)) || [];
+  } catch {
+    return [];
+  }
+}
+/** Ставил ли этот браузер сердечко работе. */
+export const isLiked = (id) => likedIds().includes(id);
+
+/** Поставить или снять сердечко. Возвращает { likes, likesDay, liked }. */
+export async function toggleLike(id) {
+  const liked = isLiked(id);
+  const res = await request(`gallery/${encodeURIComponent(id)}/like`, { method: liked ? 'DELETE' : 'POST', headers: { 'X-Voter': voter() } });
+  const next = likedIds().filter((x) => x !== id);
+  if (res.liked) next.push(id);
+  try {
+    localStorage.setItem(LIKED_STORAGE, JSON.stringify(next));
+  } catch {
+    /* без сохранения */
+  }
+  return res;
+}
+
+// ---------- рекорды «Поймай мандарин» ----------
+
+export const scoresDb = {
+  top: () => request('scores'),
+  add: (name, score) => request('scores', { method: 'POST', body: { name, score } }),
+};

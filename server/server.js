@@ -13,6 +13,10 @@
 //             удалять — автор (по токену, выданному при сохранении) или админ
 //   pages   — загруженные SVG-картинки для раскрашивания: только админ
 //   tracks  — загруженная музыка: только админ
+//   scores  — рекорды мини-игры «Поймай мандарин»: добавлять может любой, хранятся лучшие 50
+//
+// Сердечки работ: POST/DELETE /api/gallery/<id>/like с заголовком X-Voter (случайный токен браузера).
+// В работе хранятся отпечатки голосовавших и время голоса — наружу отдаются только числа.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -35,10 +39,14 @@ const LIMITS = {
   title: 80,
 };
 const RATE = { windowMs: 10 * 60 * 1000, max: 40 }; // сохранений в галерею с одного IP
+const LIKE_RATE = { windowMs: 10 * 60 * 1000, max: 200 }; // сердечек с одного IP
+const SCORE_RATE = { windowMs: 10 * 60 * 1000, max: 30 }; // рекордов с одного IP
+const SCORES = { keep: 50, show: 20, max: 9999, name: 20 };
+const DAY = 24 * 60 * 60 * 1000;
 
 // ---------- хранилище: JSON-файл на запись, всё держим в памяти ----------
 
-const STORES = ['gallery', 'pages', 'tracks'];
+const STORES = ['gallery', 'pages', 'tracks', 'scores'];
 const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
 const storeDir = (s) => path.join(DATA_DIR, s);
 const isId = (id) => typeof id === 'string' && /^[a-zA-Z0-9-]{8,64}$/.test(id);
@@ -130,15 +138,15 @@ function cleanGalleryItem(body) {
 
 // ---------- HTTP ----------
 
-const hits = new Map();
-function rateLimited(req) {
+const hitsBy = new Map();
+function rateLimited(req, rate = RATE, kind = 'save') {
   const fwd = TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = fwd || req.socket.remoteAddress || '?';
+  const ip = `${kind}:${fwd || req.socket.remoteAddress || '?'}`;
   const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((t) => now - t < RATE.windowMs);
+  const recent = (hitsBy.get(ip) || []).filter((t) => now - t < rate.windowMs);
   recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > RATE.max;
+  hitsBy.set(ip, recent);
+  return recent.length > rate.max;
 }
 
 function send(res, status, data, headers = {}) {
@@ -176,7 +184,15 @@ const readJson = async (req) => {
 };
 
 // У работы хранится только отпечаток токена автора; наружу он не отдаётся.
-const publicItem = ({ ownerHash, ...item }) => item;
+// Голоса тоже не отдаются: только сколько всего сердечек и сколько за последние сутки («Работа дня»).
+const publicItem = ({ ownerHash, votes, ...item }) => {
+  if (!votes) return item;
+  const now = Date.now();
+  const all = Object.values(votes);
+  return { ...item, likes: all.length, likesDay: all.filter((t) => now - t < DAY).length };
+};
+const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, SCORES.name) || 'Слоник';
+const topScores = () => [...mem.scores.values()].sort((a, b) => b.score - a.score || a.createdAt - b.createdAt);
 const isOwner = (req, item) => {
   const token = String(req.headers['x-owner-token'] || '');
   return Boolean(token && item.ownerHash) && crypto.timingSafeEqual(sha256(token), Buffer.from(item.ownerHash, 'hex'));
@@ -193,6 +209,37 @@ async function api(req, res, parts) {
   }
   if (!STORES.includes(store)) return fail(res, 404, 'Не найдено');
   if (id && !isId(id)) return fail(res, 404, 'Не найдено');
+
+  // сердечко работе — любой, один голос с браузера (X-Voter)
+  if (store === 'gallery' && id && sub === 'like' && (method === 'POST' || method === 'DELETE')) {
+    const item = mem.gallery.get(id);
+    if (!item) return fail(res, 404, 'Не найдено');
+    const voter = String(req.headers['x-voter'] || '');
+    if (!/^[a-zA-Z0-9-]{16,64}$/.test(voter)) return fail(res, 400, 'Нет голоса');
+    if (rateLimited(req, LIKE_RATE, 'like')) return fail(res, 429, 'Слишком много сердечек, передохни чуть-чуть');
+    const key = sha256(voter).toString('hex').slice(0, 24);
+    const votes = { ...(item.votes || {}) };
+    if (method === 'POST') votes[key] ??= Date.now();
+    else delete votes[key];
+    await save('gallery', { ...item, votes });
+    const { likes = 0, likesDay = 0 } = publicItem({ ...item, votes });
+    return send(res, 200, { id, likes, likesDay, liked: method === 'POST' });
+  }
+
+  // рекорд в «Поймай мандарин» — любой
+  if (store === 'scores' && method === 'POST' && !id) {
+    if (rateLimited(req, SCORE_RATE, 'score')) return fail(res, 429, 'Слишком много попыток, попробуй чуть позже');
+    const body = await readJson(req);
+    const score = Number(body.score);
+    if (!Number.isInteger(score) || score < 1 || score > SCORES.max) return fail(res, 400, 'Неверный счёт');
+    const item = { id: crypto.randomUUID(), name: cleanName(body.name), score, createdAt: Date.now() };
+    await save('scores', item);
+    // храним только лучшие
+    for (const old of topScores().slice(SCORES.keep)) await remove('scores', old.id);
+    const place = topScores().findIndex((s) => s.id === item.id) + 1;
+    return send(res, 201, { ...item, place: place || null });
+  }
+  if (store === 'scores' && method === 'GET' && !id) return send(res, 200, topScores().slice(0, SCORES.show));
 
   // чтение — для всех
   if (method === 'GET') {
@@ -310,7 +357,7 @@ http
           if (req.method === 'OPTIONS') {
             res.writeHead(204, {
               'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE',
-              'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-Owner-Token, X-Title',
+              'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-Owner-Token, X-Title, X-Voter',
               'Access-Control-Max-Age': '86400',
             });
             return res.end();
@@ -328,7 +375,7 @@ http
   .listen(PORT, () => {
     console.log(`Новогодняя раскраска: http://localhost:${PORT}`);
     console.log(`Данные: ${DATA_DIR}`);
-    console.log(`Работ в галерее: ${mem.gallery.size}, картинок: ${mem.pages.size}, треков: ${mem.tracks.size}`);
+    console.log(`Работ в галерее: ${mem.gallery.size}, картинок: ${mem.pages.size}, треков: ${mem.tracks.size}, рекордов: ${mem.scores.size}`);
     if (!process.env.ADMIN_KEY) console.log('Ключ администратора: постоянный (задан в коде отпечатком)');
     if (CORS_ORIGINS.length) console.log(`API открыт для: ${CORS_ORIGINS.join(', ')}`);
   });

@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ElephantArt, LOOKS, POSE_VIEW } from './Elephant.jsx';
 import { FIRE_AT } from './Fireworks.jsx';
 import { boop } from '../lib/sfx.js';
+import { lookOf, readMine } from './MyElephant.jsx';
 import { Aurora } from './SnowfallFun.jsx';
 
 // Атмосфера ярмарки, которая живёт сама, без кликов: снег с порывами ветра, гирлянды и фонари,
@@ -177,6 +178,7 @@ function Walker({ w, y, i }) {
   return (
     <div
       className="fw-walker"
+      aria-hidden
       data-drop={`wk-${i}`}
       style={{ ...place(startX, y - ART_H * WALK_SCALE, width, ART_H * WALK_SCALE), '--travel': `${w.dir * travel}%`, animationDuration: `${w.dur}s`, animationDelay: `${w.delay}s` }}
     >
@@ -223,10 +225,79 @@ function SnowballFightImpl() {
 /** Прохожие — HTML-слой внутри сцены, между ларьками и катком. Им можно отдать покупку. */
 function FairPeopleImpl() {
   return (
-    <div className="fair-people" aria-hidden>
+    <div className="fair-people">
       {WALKERS.map((w, i) => (
         <Walker key={i} i={i} w={w} y={612 + i * 5} />
       ))}
+      <MyWalker i={WALKERS.length} y={612 + WALKERS.length * 5} />
+    </div>
+  );
+}
+
+/**
+ * Свой слоник (наряд из «Моего снегопада») гуляет по ярмарке с табличкой-именем.
+ * Нажали — останавливается, машет и здоровается; с покупкой в руках — его можно угостить, как любого прохожего.
+ */
+function MyWalker({ i, y }) {
+  const [mine, setMine] = useState(readMine);
+  const [hi, setHi] = useState(0);
+  const [tag, setTag] = useState(true); // табличка с именем видна только первые секунды
+  const ref = useRef(null);
+  const timer = useRef(0);
+  useEffect(() => {
+    const t = setTimeout(() => setTag(false), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    const sync = () => setMine(readMine());
+    window.addEventListener('my-elephant', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('my-elephant', sync);
+      window.removeEventListener('storage', sync);
+      clearTimeout(timer.current);
+    };
+  }, []);
+  if (!mine) return null;
+  const w = { dir: 1, dur: 32, delay: -12 };
+  const width = ART_W * WALK_SCALE;
+  const height = ART_H * WALK_SCALE;
+  const travel = ((1200 + width * 2 + 120) / width) * 100;
+  const wave = (e) => {
+    if (e.currentTarget.closest('.fair')?.classList.contains('holding')) return; // с покупкой — это угощение, его делает ярмарка
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.stopPropagation();
+    e.preventDefault();
+    boop();
+    const el = ref.current;
+    el.classList.add('fw-fed');
+    setHi((n) => n + 1);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      el.classList.remove('fw-fed');
+      setHi(0);
+    }, 2400);
+  };
+  const name = mine.name || 'Твой слоник';
+  const hello = mine.name ? `Привет! Я твой слоник ${mine.name} 👋` : 'Привет! Я твой слоник 👋';
+  return (
+    <div
+      ref={ref}
+      className="fw-walker my-walker"
+      data-drop={`wk-${i}`}
+      role="button"
+      tabIndex={0}
+      aria-label={`${name} — твой слоник, помахать`}
+      onClick={wave}
+      onKeyDown={wave}
+      style={{ ...place(-width - 60, y - height, width, height), '--travel': `${travel}%`, animationDuration: `${w.dur}s`, animationDelay: `${w.delay}s` }}
+    >
+      <span className={`my-walker-tag${hi || tag ? '' : ' hide'}`}>{hi ? hello : name}</span>
+      <div className="fw-step ep-walk">
+        <svg viewBox={POSE_VIEW.wave} overflow="visible">
+          <ElephantArt pose="wave" look={lookOf(mine)} scarf={mine.scarf} hold="none" waving={hi > 0} />
+        </svg>
+      </div>
     </div>
   );
 }

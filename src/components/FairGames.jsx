@@ -3,15 +3,16 @@ import { useGallery } from '../hooks/useStore.js';
 import { svgToDataUrl } from '../lib/svg.js';
 import RoundDance from './WebTechTree.jsx';
 
-// Мини-игры ярмарки: «Поймай снежинку», «Найди подарки», «Тир со снежками».
+// Мини-игры ярмарки: «Поймай снежинку», «Найди подарки», «Тир со снежками»; «Поймай мандарин» — в FairMandarin.jsx.
 
 export const GAMES = [
   { id: 'snow', icon: '❄️', title: 'Поймай снежинку', about: '30 секунд, золотые — по 5 очков' },
   { id: 'gifts', icon: '🎁', title: 'Найди подарки', about: '5 подарков спрятаны на ярмарке' },
   { id: 'tir', icon: '🎯', title: 'Тир со снежками', about: 'Сбей сосульки — получи шапку' },
+  { id: 'mandarin', icon: '🍊', title: 'Поймай мандарин', about: '40 секунд, рекорды всей команды' },
 ];
 
-const best = (key, value, better) => {
+export const best = (key, value, better) => {
   const old = Number(localStorage.getItem(key)) || null;
   if (value != null && (old == null || better(value, old))) {
     localStorage.setItem(key, String(value));
@@ -41,7 +42,7 @@ function useTimer(sec, key, active = true) {
   return left;
 }
 
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Меню мини-игр: открывается нажатием на луну. pos — { top, right } в пикселях внутри ярмарки. */
 export function GamesMenu({ pos, onStart, onClose }) {
@@ -68,7 +69,7 @@ export function GamesMenu({ pos, onStart, onClose }) {
   );
 }
 
-function Hud({ icon, title, children, onExit }) {
+export function Hud({ icon, title, children, onExit }) {
   return (
     <div className="fair-game-hud">
       <span className="fair-game-hud-title">
@@ -82,7 +83,7 @@ function Hud({ icon, title, children, onExit }) {
   );
 }
 
-function ResultCard({ title, lines, children, onAgain, onExit }) {
+export function ResultCard({ title, lines, children, onAgain, onExit }) {
   return (
     <div className="fair-game-result" role="dialog" aria-label={title}>
       <div className="fair-game-card">
