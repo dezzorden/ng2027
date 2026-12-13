@@ -108,9 +108,10 @@ function cleanSnowflake(sf) {
   const clean = [];
   for (const c of cuts) {
     if (!c || typeof c.id !== 'string' || c.id.length > 40 || !Array.isArray(c.pts)) return null;
-    if (c.pts.length < 3 || c.pts.length > 3000) return null;
+    if (c.open !== undefined && typeof c.open !== 'boolean') return null;
+    if (c.pts.length < (c.open ? 2 : 3) || c.pts.length > 3000) return null;
     if (!c.pts.every((p) => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]))) return null;
-    clean.push({ id: c.id, pts: c.pts });
+    clean.push({ id: c.id, pts: c.pts, ...(c.open ? { open: true } : {}) });
   }
   return { cuts: clean, paper, bg, rays };
 }

@@ -453,7 +453,11 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .sf-cut.selected { stroke: var(--sf-outline); stroke-opacity: 1; stroke-width: 2px; stroke-dasharray: none; fill: var(--sf-outline); fill-opacity: .18; }
 .sf-handle { fill: #fff; stroke: var(--sf-draw); stroke-width: 2px; vector-effect: non-scaling-stroke; cursor: grab; }
 .sf-handle:hover { fill: var(--sf-outline); }
+.sf-cut.open, .tool-edit .sf-cut.open:hover, .sf-draft.open { fill: none; }
+.tool-edit .sf-cut.open { pointer-events: stroke; }
 .sf-draft { fill: var(--sf-draw); fill-opacity: .15; stroke: var(--sf-draw); stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; stroke-linejoin: round; }
+.sf-draft.open, .sf-cut.open { stroke-width: .65px; filter: none; }
+.tool-edit .sf-cut.open { stroke-width: 1.5px; }
 .sf-start { fill: var(--sf-outline); stroke: #fff; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .sf-ghost { fill: var(--sf-draw); fill-opacity: .25; stroke: var(--sf-draw); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
 
@@ -1623,4 +1627,3 @@ body.lite .modal-backdrop { backdrop-filter: none; }
 .my-walker-tag { transition: opacity .6s; }
 .my-walker-tag.hide { opacity: 0; }
 .album-grid li { position: relative; }
-.album-new { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--red, #e63946); color: #fff; }

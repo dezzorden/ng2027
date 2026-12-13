@@ -3,7 +3,7 @@
 // Снежинка симметрична относительно всех сгибов, поэтому после складывания заштрихованные
 // места всех слоёв совпадают — режем по рисунку верхнего слоя.
 import {
-  DEFAULT_RAYS, FOLDS, MIRROR_A, paperPath, R, buildSnowflakeSvg, cutClipPath, cutPath, exactClipPath, findIslands, islandPath, maskCutPaths, mirrorB, wedgeAngle,
+  DEFAULT_RAYS, FOLDS, MIRROR_A, paperPath, R, buildSnowflakeSvg, cutClipPath, cutPath, exactClipPath, findIslands, islandPath, maskCutPaths, mirrorB, slitMarkup, wedgeAngle,
 } from './snowflake.js';
 
 const SQUARE_MM = 180;
@@ -25,7 +25,7 @@ const escapeHtml = (s) =>
 
 function sheetSvg(cuts, rays, fold) {
   const h = HALF;
-  const paths = cuts.map((c) => `<path d="${cutPath(c.pts)}"/>`).join('');
+  const paths = cuts.map((c) => `<path d="${cutPath(c.pts, c.open)}"/>`).join('');
   const copies = Array.from({ length: rays }, (_, i) => `<use href="#s" transform="rotate(${(360 * i) / rays})"/>`).join('');
 
   const a = wedgeAngle(rays);
@@ -55,7 +55,7 @@ function sheetSvg(cuts, rays, fold) {
       <rect x="-130" y="-130" width="260" height="260" fill="#fff"/>
       <g fill="#000">
         ${maskCutPaths(cuts, rays).map((c) => `<path d="${c.d}"/>`).join('')}
-        <g id="i" clip-path="url(#x)">${islandPath(findIslands(cuts, rays))}</g>
+        <g id="i" clip-path="url(#x)">${slitMarkup(cuts)}${islandPath(findIslands(cuts, rays))}</g>
         <use href="#i" transform="${MIRROR_A}"/><use href="#i" transform="${mirrorB(rays)}"/>
       </g>
     </mask>

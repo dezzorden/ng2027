@@ -41,7 +41,9 @@ export function wedgePath(rays, eps = 0, r = R) {
   return `M0 0L${r2(r * Math.cos(a0))} ${r2(r * Math.sin(a0))}A${r} ${r} 0 0 1 ${r2(r * Math.cos(a1))} ${r2(r * Math.sin(a1))}Z`;
 }
 
-export const cutPath = (pts) => `M${pts.map(([x, y]) => `${r2(x)} ${r2(y)}`).join('L')}Z`;
+export const SLIT_WIDTH = 0.18;
+
+export const cutPath = (pts, open = false) => `M${pts.map(([x, y]) => `${r2(x)} ${r2(y)}`).join('L')}${open ? '' : 'Z'}`;
 
 /**
  * Клин, расширенный на d единиц за обе линии сгиба (одинаково по всей длине, в том числе у центра).
@@ -119,6 +121,7 @@ export function maskCutPaths(cuts, rays) {
   const s2 = Math.sin(2 * t);
   return cuts
     .map((c) => {
+      if (c.open) return null;
       const p = clipToWedge(c.pts, rays);
       if (!p) return null;
       const a = p.map(([x, y]) => [-x, y]).reverse();
@@ -135,34 +138,66 @@ export function maskCutPaths(cuts, rays) {
 function maskMarkup(id, cuts, rays) {
   const islands = findIslands(cuts, rays);
   const paths = maskCutPaths(cuts, rays).map((c) => `<path d="${c.d}"/>`).join('');
+  const slits = slitMarkup(cuts);
   return (
     `<clipPath id="${id}-x"><path d="${cutClipPath(rays)}"/></clipPath>` +
     `<mask id="${id}-m" maskUnits="userSpaceOnUse" x="-130" y="-130" width="260" height="260">` +
     `<rect x="-130" y="-130" width="260" height="260" fill="#fff"/>` +
     `<g fill="#000">${paths}</g>` +
-    (islands.d
-      ? `<g id="${id}-c" fill="#000" clip-path="url(#${id}-x)">${islandPath(islands)}</g>` +
+    (islands.d || slits
+      ? `<g id="${id}-c" fill="#000" clip-path="url(#${id}-x)">${slits}${islandPath(islands)}</g>` +
         `<use href="#${id}-c" transform="${MIRROR_A}"/><use href="#${id}-c" transform="${mirrorB(rays)}"/>`
       : '') +
     `</mask>`
   );
 }
 
+export function slitMarkup(cuts) {
+  const paths = cuts.filter((c) => c.open).map((c) => `<path d="${cutPath(c.pts, true)}"/>`).join('');
+  return paths && `<g fill="none" stroke="#000" stroke-width="${SLIT_WIDTH}" stroke-linecap="round" stroke-linejoin="round">${paths}</g>`;
+}
+
 // ---------- отвалившиеся кусочки ----------
 //
-// Кусок клина через сгиб соединяется только со своим же отражением, поэтому каждый связный
-// кусок бумаги на клине — это отдельный кусок всей снежинки. Оставляем самый большой,
-// остальные «падают», как при настоящем вырезании.
+// После каждого разреза оставляем основную часть от оставшейся бумаги.
+// Уже отпавшие куски не участвуют в выборе при следующих разрезах.
 
-const PX = 6; // пикселей на единицу снежинки при поиске кусков
-const MIN_PIECE_PX = PX * PX; // кусочки меньше 1×1 единицы не считаем в подсказке
+const PX = 6;
+const MIN_PIECE_PX = PX * PX;
+// Для поиска связности линия должна уверенно перекрывать пиксели на диагонали.
+const SLIT_RASTER_WIDTH = 2.5 / PX;
 const islandCache = new Map();
+const paperByRays = new Map();
+
+function labelPieces(label, stack, w) {
+  const sizes = [0];
+  for (let i = 0; i < label.length; i++) {
+    if (label[i] !== -1) continue;
+    const id = sizes.length;
+    let size = 0;
+    let sp = 0;
+    stack[sp++] = i;
+    label[i] = id;
+    while (sp) {
+      const p = stack[--sp];
+      size++;
+      const x = p % w;
+      if (x > 0 && label[p - 1] === -1) { label[p - 1] = id; stack[sp++] = p - 1; }
+      if (x < w - 1 && label[p + 1] === -1) { label[p + 1] = id; stack[sp++] = p + 1; }
+      if (p >= w && label[p - w] === -1) { label[p - w] = id; stack[sp++] = p - w; }
+      if (p + w < label.length && label[p + w] === -1) { label[p + w] = id; stack[sp++] = p + w; }
+    }
+    sizes.push(size);
+  }
+  return sizes;
+}
 
 /** Отвалившиеся куски клина: d — их форма (полосками пикселей), count — сколько заметных кусков. */
 export function findIslands(cuts, rays) {
   const none = { d: '', count: 0 };
   if (!cuts.length || typeof document === 'undefined') return none;
-  const key = `${rays}|${cuts.map((c) => c.pts.map((p) => p.map(r2).join(',')).join(' ')).join('|')}`;
+  const paths = cuts.map((c) => cutPath(c.pts, c.open));
+  const key = `${rays}|${paths.join('|')}`;
   if (islandCache.has(key)) return islandCache.get(key);
 
   const x0 = -1;
@@ -174,54 +209,58 @@ export function findIslands(cuts, rays) {
   canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.setTransform(PX, 0, 0, PX, -x0 * PX, -y0 * PX);
-  ctx.fillStyle = '#fff';
-  ctx.fill(new Path2D(wedgePath(rays)));
-  ctx.fillStyle = '#000';
-  cuts.forEach((c) => ctx.fill(new Path2D(cutPath(c.pts))));
-  const px = ctx.getImageData(0, 0, w, h).data;
+  ctx.lineWidth = SLIT_RASTER_WIDTH;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  // разметка связных областей бумаги (4-связность)
-  const label = new Int32Array(w * h);
-  for (let i = 0; i < w * h; i++) label[i] = px[i * 4] > 160 ? -1 : 0;
-  const sizes = [0];
-  const stack = new Int32Array(w * h);
-  let n = 0;
-  for (let i = 0; i < w * h; i++) {
-    if (label[i] !== -1) continue;
-    n++;
-    let size = 0;
-    let sp = 0;
-    stack[sp++] = i;
-    label[i] = n;
-    while (sp) {
-      const p = stack[--sp];
-      size++;
-      const x = p % w;
-      if (x > 0 && label[p - 1] === -1) { label[p - 1] = n; stack[sp++] = p - 1; }
-      if (x < w - 1 && label[p + 1] === -1) { label[p + 1] = n; stack[sp++] = p + 1; }
-      if (p >= w && label[p - w] === -1) { label[p - w] = n; stack[sp++] = p - w; }
-      if (p < w * (h - 1) && label[p + w] === -1) { label[p + w] = n; stack[sp++] = p + w; }
-    }
-    sizes.push(size);
+  // При добавлении разреза продолжаем с предыдущего состояния. При правке
+  // или загрузке работы проходим разрезы заново в порядке их создания.
+  const previous = paperByRays.get(rays);
+  const resume = previous && key.startsWith(previous.key + '|');
+  const paper = resume ? previous.paper : new Uint8Array(w * h);
+  let count = resume ? previous.count : 0;
+  let hasDrops = resume && previous.hasDrops;
+  if (!resume) {
+    ctx.fill(new Path2D(wedgePath(rays)));
+    const px = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < paper.length; i++) paper[i] = px[i * 4 + 3] > 160 ? 1 : 0;
   }
 
-  let result = none;
-  if (n > 1) {
-    let main = 1;
-    for (let k = 2; k <= n; k++) if (sizes[k] > sizes[main]) main = k;
-    // отпавшие куски + 2 пикселя вокруг (только не-бумага) — чтобы от полупрозрачных
-    // краёв не оставалось тонкого контура
-    let drop = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) drop[i] = label[i] > 0 && label[i] !== main ? 1 : 0;
-    for (let pass = 0; pass < 2; pass++) {
-      const next = drop.slice();
-      for (let i = 0; i < w * h; i++) {
-        if (drop[i] || label[i] !== 0) continue;
-        const x = i % w;
-        if ((x > 0 && drop[i - 1]) || (x < w - 1 && drop[i + 1]) || (i >= w && drop[i - w]) || (i < w * (h - 1) && drop[i + w])) next[i] = 1;
-      }
-      drop = next;
+  const label = new Int32Array(paper.length);
+  const stack = new Int32Array(paper.length);
+  for (let k = resume ? previous.length : 0; k < paths.length; k++) {
+    ctx.clearRect(x0, y0, w / PX, h / PX);
+    const path = new Path2D(paths[k]);
+    if (cuts[k].open) ctx.stroke(path);
+    else ctx.fill(path);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < paper.length; i++) {
+      if (paper[i] === 1 && px[i * 4 + 3] >= 96) paper[i] = 0;
+      label[i] = paper[i] === 1 ? -1 : 0;
     }
+    const sizes = labelPieces(label, stack, w);
+    if (sizes.length <= 2) continue;
+
+    let main = 1;
+    for (let i = 2; i < sizes.length; i++) if (sizes[i] > sizes[main]) main = i;
+    for (let i = 0; i < paper.length; i++) {
+      if (label[i] > 0 && label[i] !== main) paper[i] = 2;
+    }
+    count += sizes.filter((size, i) => i !== main && size >= MIN_PIECE_PX).length;
+    hasDrops = true;
+  }
+  paperByRays.set(rays, { key, length: paths.length, paper, count, hasDrops });
+
+  let result = none;
+  if (hasDrops) {
+    // Небольшой нахлёст только вне оставшейся бумаги убирает контур по краю обрезка.
+    const drop = paper.map((value, i) => {
+      if (value === 2) return 1;
+      if (value === 1) return 0;
+      const x = i % w;
+      return Number((x > 0 && paper[i - 1] === 2) || (x < w - 1 && paper[i + 1] === 2) ||
+        paper[i - w] === 2 || paper[i + w] === 2);
+    });
     let d = '';
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -232,7 +271,6 @@ export function findIslands(cuts, rays) {
         d += `M${r2(x0 + start / PX)} ${r2(y0 + y / PX)}h${r2(len)}v${r2(1 / PX)}h${r2(-len)}z`;
       }
     }
-    const count = sizes.filter((sz, k) => k > 0 && k !== main && sz >= MIN_PIECE_PX).length;
     result = { d, count };
   }
   if (islandCache.size > 60) islandCache.clear();
@@ -240,9 +278,9 @@ export function findIslands(cuts, rays) {
   return result;
 }
 
-/** Отвалившиеся куски для маски: с небольшой обводкой, чтобы не оставалось тонких контуров. */
+/** Отвалившиеся куски для маски. */
 export const islandPath = (islands) =>
-  islands.d ? `<path d="${islands.d}" stroke="#000" stroke-width=".35"/>` : '';
+  islands.d ? `<path d="${islands.d}" stroke="#000" stroke-width=".15"/>` : '';
 
 /** Готовая развёрнутая снежинка в виде SVG-строки. bg = null — прозрачный фон. */
 export function buildSnowflakeSvg({ cuts, paper, bg, rays = DEFAULT_RAYS }, id = 'sf') {
@@ -305,7 +343,11 @@ export function placeShape(shapeId, [cx, cy], size, rotation) {
 }
 
 let seq = 0;
-export const makeCut = (pts) => ({ id: `c${Date.now().toString(36)}${seq++}`, pts });
+export const makeCut = (pts, open = false) => ({
+  id: `c${Date.now().toString(36)}${seq++}`,
+  pts,
+  ...(open ? { open: true } : {}),
+});
 
 // ---------- вспомогательное ----------
 
@@ -321,12 +363,16 @@ export const polyArea = (pts) =>
 export function simplify(pts, tol) {
   if (pts.length < 3) return pts;
   const [a, b] = [pts[0], pts[pts.length - 1]];
-  const len = dist(a, b) || 1e-9;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSquared = dx * dx + dy * dy;
   let maxD = 0;
   let idx = 0;
   for (let i = 1; i < pts.length - 1; i++) {
     const p = pts[i];
-    const d = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / len;
+    const projection = lengthSquared ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lengthSquared : 0;
+    const t = Math.max(0, Math.min(1, projection));
+    const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
     if (d > maxD) {
       maxD = d;
       idx = i;

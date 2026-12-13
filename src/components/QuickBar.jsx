@@ -74,7 +74,6 @@ function SecretsAlbum({ found, top, onClose }) {
           const ok = found.includes(s.id);
           return (
             <li key={s.id} className={ok ? 'found' : ''}>
-              {s.fresh && !ok && <i className="album-new">новое</i>}
               <span className="album-icon">{ok ? s.icon : '❔'}</span>
               <b>{ok ? s.title : 'Пока не найдено'}</b>
               {!ok && <small>{s.hint}</small>}

@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_RAYS, FOLDS, MIRROR_A, SHAPES, buildSnowflakeSvg, cutClipPath, cutPath, findIslands, dist, editorView, makeCut, maskCutPaths,
-  mirrorB, placeShape, polyArea, randomCuts, simplify, wedgePath,
+  SLIT_WIDTH, mirrorB, placeShape, polyArea, randomCuts, simplify, wedgePath,
 } from '../lib/snowflake.js';
 import { printTemplate } from '../lib/snowflakePrint.js';
 import { svgToDataUrl } from '../lib/svg.js';
@@ -18,7 +18,7 @@ const PAPERS = ['#ffffff', '#dff3ff', '#a2d2ff', '#ffe066', '#ffc8dd', '#c77dff'
 const BGS = ['#0e1e3e', '#1a759f', '#3a0ca3', '#0b6e4f', '#9d0208', '#111111', '#e9ecef'];
 
 const TOOLS = [
-  { id: 'free', label: '✂️ Ножницы', hint: 'Веди мышкой с зажатой кнопкой — обведённая область вырежется.' },
+  { id: 'free', label: '✂️ Ножницы', hint: 'Веди с зажатой кнопкой. Ножницы режут по линии, которую ты проводишь.' },
   { id: 'poly', label: '📐 По точкам', hint: 'Ставь точки кликами. Замкнуть: клик в первую точку, двойной клик или Enter. Esc — отмена.' },
   { id: 'stamp', label: '⭐ Фигуры', hint: 'Выбери фигуру, размер и поворот, затем кликни по бумаге.' },
   { id: 'edit', label: '✋ Править', hint: 'Перетаскивай вырезы и их точки. Двойной клик по точке — удалить её, Delete — удалить вырез.' },
@@ -147,7 +147,7 @@ export default function SnowflakePage({ editId }) {
         const index = Number(vertex);
         if (isDouble(`${cut}:${index}`)) {
           const c = cutsRef.current.find((x) => x.id === cut);
-          if (c && c.pts.length > 3) {
+          if (c && c.pts.length > (c.open ? 2 : 3)) {
             commit(cutsRef.current.map((x) => (x.id === cut ? { ...x, pts: x.pts.filter((_, i) => i !== index) } : x)));
           }
           return;
@@ -183,13 +183,18 @@ export default function SnowflakePage({ editId }) {
     }
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e) => {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
     if (d.type === 'free') {
-      const pts = simplify(draftRef.current || [], 0.35);
-      if (pts.length >= 3 && polyArea(pts) > 1) commit([...cutsRef.current, makeCut(pts)]);
+      const draft = draftRef.current;
+      if (draft && e.type === 'pointerup') {
+        const end = toLocal(e);
+        const points = dist(end, draft[draft.length - 1]) > 0.01 ? [...draft, end] : draft;
+        const pts = simplify(points, 0.35);
+        if (pts.length >= 2) commit([...cutsRef.current, makeCut(pts, true)]);
+      }
       setDraftPts(null);
     } else if (d.moved) {
       setHistory((h) => [...h.slice(-99), d.start]);
@@ -197,7 +202,7 @@ export default function SnowflakePage({ editId }) {
   };
 
   const keys = useRef({});
-  keys.current = { undo, removeSelected, finishPoly };
+  keys.current = { undo, removeSelected, finishPoly, tool };
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.closest?.('input, textarea')) return;
@@ -208,7 +213,7 @@ export default function SnowflakePage({ editId }) {
       } else if (e.key === 'Escape') {
         setDraftPts(null);
         setSelected(null);
-      } else if (e.key === 'Enter' && draftRef.current) {
+      } else if (e.key === 'Enter' && k.tool === 'poly' && draftRef.current) {
         k.finishPoly(draftRef.current);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         k.removeSelected();
@@ -225,8 +230,9 @@ export default function SnowflakePage({ editId }) {
     [settledCuts, paper, bg, rays]
   );
   const view = editorView(rays);
-  const islands = useMemo(() => findIslands(settledCuts, rays), [settledCuts, rays]);
+  const islands = useMemo(() => findIslands(cuts, rays), [cuts, rays]);
   const maskCuts = useMemo(() => maskCutPaths(cuts, rays), [cuts, rays]);
+  const slits = cuts.filter((c) => c.open);
   const previewUrl = useMemo(() => svgToDataUrl(resultSvg), [resultSvg]);
   const sel = tool === 'edit' ? cuts.find((c) => c.id === selected) : null;
   const toolInfo = TOOLS.find((t) => t.id === tool);
@@ -346,10 +352,13 @@ export default function SnowflakePage({ editId }) {
                   <g fill="#000">
                     {maskCuts.map((c) => <path key={c.id} d={c.d} />)}
                   </g>
-                  {islands.d && (
+                  {(islands.d || slits.length > 0) && (
                     <>
                       <g id={`${pid}-c`} fill="#000" clipPath={`url(#${pid}-x)`}>
-                        <path d={islands.d} stroke="#000" strokeWidth="0.35" />
+                        <g fill="none" stroke="#000" strokeWidth={SLIT_WIDTH} strokeLinecap="round" strokeLinejoin="round">
+                          {slits.map((c) => <path key={c.id} d={cutPath(c.pts, true)} />)}
+                        </g>
+                        {islands.d && <path d={islands.d} stroke="#000" strokeWidth="0.15" />}
                       </g>
                       <use href={`#${pid}-c`} transform={MIRROR_A} />
                       <use href={`#${pid}-c`} transform={mirrorB(rays)} />
@@ -364,16 +373,16 @@ export default function SnowflakePage({ editId }) {
               {cuts.map((c) => (
                 <path
                   key={c.id}
-                  d={cutPath(c.pts)}
+                  d={cutPath(c.pts, c.open)}
                   data-cut={c.id}
-                  className={`sf-cut ${c.id === selected && tool === 'edit' ? 'selected' : ''}`}
+                  className={`sf-cut${c.open ? ' open' : ''}${c.id === selected && tool === 'edit' ? ' selected' : ''}`}
                 />
               ))}
               {sel && sel.pts.map(([x, y], i) => (
                 <circle key={i} cx={x} cy={y} r="1.3" className="sf-handle" data-cut={sel.id} data-vertex={i} />
               ))}
               {draftPoints && (
-                <polyline points={draftPoints.map((p) => p.join(',')).join(' ')} className="sf-draft" />
+                <polyline points={draftPoints.map((p) => p.join(',')).join(' ')} className={`sf-draft${tool === 'free' ? ' open' : ''}`} />
               )}
               {tool === 'poly' && draft?.length >= 3 && (
                 <circle cx={draft[0][0]} cy={draft[0][1]} r="1.6" className="sf-start" />
