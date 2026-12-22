@@ -1,3 +1,4 @@
+import { navigate, RouteLink } from '../lib/router.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGallery, useIsAdmin } from '../hooks/useStore.js';
 import { galleryDb, isLiked, isMine, toggleLike } from '../lib/db.js';
@@ -18,9 +19,9 @@ const TABS = [
 ];
 
 const EMPTY = {
-  all: { text: 'Раскрась картинку или вырежи снежинку и сохрани — работа появится в галерее.', href: '#/', cta: 'Выбрать картинку' },
-  coloring: { text: 'Раскрась картинку и сохрани её — она появится здесь.', href: '#/', cta: 'Выбрать картинку' },
-  snowflakes: { text: 'Вырежи снежинку и сохрани её — она появится здесь.', href: '#/snowflake', cta: 'Вырезать снежинку' },
+  all: { text: 'Раскрась картинку или вырежи снежинку и сохрани — работа появится в галерее.', href: '/', cta: 'Выбрать картинку' },
+  coloring: { text: 'Раскрась картинку и сохрани её — она появится здесь.', href: '/', cta: 'Выбрать картинку' },
+  snowflakes: { text: 'Вырежи снежинку и сохрани её — она появится здесь.', href: '/snowflake', cta: 'Вырезать снежинку' },
 };
 
 const kindOf = (item) => item.kind || 'coloring';
@@ -103,10 +104,10 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
 
       <nav className="tabs">
         {TABS.map((t) => (
-          <a key={t.id} href={`#/gallery${t.id === 'all' ? '' : `/${t.id}`}`} className={`tab ${t.id === tab.id ? 'active' : ''}`}>
+          <RouteLink key={t.id} to={`/gallery${t.id === 'all' ? '' : `/${t.id}`}`} className={`tab ${t.id === tab.id ? 'active' : ''}`}>
             {t.label}
             <span className="tab-count">{t.kind ? all.filter((i) => kindOf(i) === t.kind).length : all.length}</span>
-          </a>
+          </RouteLink>
         ))}
       </nav>
 
@@ -115,7 +116,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
           type="button"
           className="day-work"
           onClick={() => {
-            if (!items.some((i) => i.id === top.item.id)) window.location.hash = '#/gallery';
+            if (!items.some((i) => i.id === top.item.id)) navigate('/gallery');
             setOpenId(top.item.id);
           }}
         >
@@ -136,7 +137,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
         <div className="empty">
           <h2>Здесь пока пусто</h2>
           <p>{empty.text}</p>
-          <a className="btn primary" href={empty.href}>{empty.cta}</a>
+          <RouteLink className="btn primary" to={empty.href}>{empty.cta}</RouteLink>
         </div>
       ) : (
         <div className="cards gallery">

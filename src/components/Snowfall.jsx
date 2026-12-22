@@ -1,3 +1,4 @@
+import { RouteLink } from '../lib/router.js';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGallery } from '../hooks/useStore.js';
@@ -893,7 +894,7 @@ export default function Snowfall({ onClose }) {
           {(noMine || noAll) && (
             <p className="sfall-note">
               {noMine ? 'У тебя пока нет снежинок в галерее — падают случайные. ' : 'В галерее пока нет снежинок — падают случайные. '}
-              <a href="#/snowflake">Вырезать снежинку →</a>
+              <RouteLink to="/snowflake">Вырезать снежинку →</RouteLink>
             </p>
           )}
         </div>

@@ -231,6 +231,83 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .icon-btn:hover:not(:disabled) { background: var(--panel-strong); }
 .icon-btn.big { font-size: 22px; width: 44px; height: 44px; }
 
+/* ---------- альбом раскрасок ---------- */
+.coloring-album { display: grid; gap: clamp(24px, 4vw, 46px); }
+.album-shelf {
+  min-width: 0;
+  padding: clamp(12px, 2.4vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(255,255,255,.09), rgba(255,255,255,.025));
+}
+.album-shelf h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 clamp(14px, 2vw, 22px);
+  font-size: clamp(23px, 3vw, 32px);
+}
+.album-shelf h2::before {
+  content: '';
+  flex: 0 0 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--shelf-accent);
+}
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-auto-rows: 1fr;
+  gap: clamp(12px, 2vw, 20px);
+}
+.album-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(6px, 1vw, 11px);
+  border: 1px solid #fff9ec;
+  border-radius: 12px;
+  background: #f7f0e2;
+  color: #233149;
+  box-shadow: 0 3px 0 #d9cdb7, 0 7px 14px rgba(0,0,0,.24);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.album-sheet:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 3px 0 #d9cdb7, 0 12px 20px rgba(0,0,0,.32);
+}
+.album-sheet:focus-visible { outline: 3px solid var(--shelf-accent); outline-offset: 4px; }
+.album-preview {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 4 / 5;
+  padding: clamp(6px, 1.15vw, 13px);
+  border: 1px solid #e8dfd1;
+  border-radius: 6px;
+  background: white;
+}
+.album-preview img { width: 100%; height: 100%; object-fit: contain; }
+.album-caption {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 3px 1px;
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 800;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.album-arrow { flex: none; font-size: 15px; color: #526179; }
+@media (max-width: 560px) {
+  .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .album-sheet { transition: none; }
+  .album-sheet:hover { transform: none; }
+}
+
 /* ---------- карточки ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; }
 .cards.small { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
@@ -239,7 +316,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   overflow: hidden; transition: transform .2s, box-shadow .2s, border-color .2s; padding: 0;
 }
-.pick-card:hover, .gallery-card:hover { transform: translateY(-4px) rotate(-.4deg); box-shadow: var(--shadow); border-color: var(--gold); }
+.gallery-card:hover { transform: translateY(-4px) rotate(-.4deg); box-shadow: var(--shadow); border-color: var(--gold); }
 .thumb { background: #fff; aspect-ratio: 5 / 6; display: grid; place-items: center; padding: 10px; }
 .thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .card-body { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; }

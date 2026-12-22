@@ -26,14 +26,30 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Check that the release domain serves Pages at its root
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          if [ -n "$PAGES_BASE_PATH" ] && [ "$PAGES_BASE_PATH" != "/" ]; then
+            echo "::error::Configure a Pages custom domain to publish at /snowflakes."
+            exit 1
+          fi
       - run: npm ci
       # адрес сервера с API: Settings → Secrets and variables → Actions → Variables → API_URL
       - run: npm run build
         env:
           VITE_API_URL: ${{ vars.API_URL }}
+      - name: Stage the site and its direct-link fallback
+        run: |
+          mkdir -p pages
+          mv dist pages/snowflakes
+          cp pages/snowflakes/index.html pages/404.html
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><script>location.replace("/snowflakes" + location.search + location.hash)</script><a href="/snowflakes">Открыть раскраски</a>' > pages/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: pages
 
   deploy:
     needs: build

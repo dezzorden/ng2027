@@ -30,6 +30,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const CORS_ORIGINS = String(process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
+const SITE_PATH = '/snowflakes';
 const DIST_DIR = path.join(ROOT, 'dist');
 
 const LIMITS = {
@@ -349,7 +350,9 @@ http
   .createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
-      if (url.pathname.startsWith('/api/')) {
+      const underSite = url.pathname === SITE_PATH || url.pathname.startsWith(SITE_PATH + '/');
+      const route = underSite ? url.pathname.slice(SITE_PATH.length) || '/' : url.pathname;
+      if (route.startsWith('/api/')) {
         // сайт с другого адреса (GitHub Pages) — только из списка CORS_ORIGIN
         const origin = String(req.headers.origin || '');
         if (origin && CORS_ORIGINS.includes(origin)) {
@@ -364,17 +367,22 @@ http
             return res.end();
           }
         }
-        return await api(req, res, url.pathname.slice(5).split('/').filter(Boolean));
+        return await api(req, res, route.slice(5).split('/').filter(Boolean));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Метод не поддерживается');
-      return await staticFile(req, res, url.pathname);
+      if (url.pathname === '/' || url.pathname === SITE_PATH + '/') {
+        res.writeHead(308, { Location: SITE_PATH + url.search });
+        return res.end();
+      }
+      if (!underSite) return fail(res, 404, 'Страница не найдена');
+      return await staticFile(req, res, route);
     } catch (e) {
       if (!e.status) console.error(e);
       if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'Ошибка сервера');
     }
   })
   .listen(PORT, () => {
-    console.log(`Новогодняя раскраска: http://localhost:${PORT}`);
+    console.log(`Новогодняя раскраска: http://localhost:${PORT}${SITE_PATH}`);
     console.log(`Данные: ${DATA_DIR}`);
     console.log(`Работ в галерее: ${mem.gallery.size}, картинок: ${mem.pages.size}, треков: ${mem.tracks.size}, рекордов: ${mem.scores.size}`);
     if (!process.env.ADMIN_KEY) console.log('Ключ администратора: постоянный (задан в коде отпечатком)');

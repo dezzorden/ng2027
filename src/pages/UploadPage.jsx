@@ -1,3 +1,4 @@
+import { RouteLink } from '../lib/router.js';
 import { useEffect, useState } from 'react';
 import { useGallery, useIsAdmin, usePages } from '../hooks/useStore.js';
 import { adminLogin, adminLogout, galleryDb, pagesDb, tracksDb, uid } from '../lib/db.js';
@@ -177,7 +178,7 @@ function GalleryAdmin() {
       <h2 className="section-title">Галерея работ {items.length ? `(${items.length})` : ''}</h2>
       <p className="muted">
         Раскрасок: {items.length - flakes}, снежинок: {flakes}. Удалить отдельную работу — открой её в{' '}
-        <a href="#/gallery">галерее</a> и нажми 🗑.
+        <RouteLink to="/gallery">галерее</RouteLink> и нажми 🗑.
       </p>
       <button className="btn ghost danger" onClick={clearAll} disabled={!items.length}>
         🗑 Очистить всю галерею
@@ -217,7 +218,7 @@ function UploadedCard({ page }) {
           aria-label="Название картинки"
         />
         <div className="row">
-          <a className="btn small primary" href={`#/color/${encodeURIComponent(page.id)}`}>Раскрасить</a>
+          <RouteLink className="btn small primary" to={`/color/${encodeURIComponent(page.id)}`}>Раскрасить</RouteLink>
           <button
             className="btn small ghost danger"
             onClick={async () => {

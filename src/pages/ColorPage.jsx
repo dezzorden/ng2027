@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { usePages } from '../hooks/useStore.js';
 import { activateRegions, pickRegion, prepareSvg, serializeColored, svgToDataUrl } from '../lib/svg.js';
 import { galleryDb, uid } from '../lib/db.js';
-import { navigate } from '../lib/router.js';
+import { navigate, RouteLink } from '../lib/router.js';
 import Modal from '../components/Modal.jsx';
 import WorkButton from '../components/WorkButton.jsx';
 import { toast } from '../components/Toasts.jsx';
@@ -320,7 +320,7 @@ export default function ColorPage({ pageId }) {
       <section className="page empty">
         <h2>{page ? 'Не удалось открыть картинку' : 'Картинка не найдена'}</h2>
         {prepared?.error && <p>{prepared.error}</p>}
-        <a className="btn" href="#/">← К выбору картинок</a>
+        <RouteLink className="btn" to="/">← К выбору картинок</RouteLink>
       </section>
     );
   }
@@ -331,7 +331,7 @@ export default function ColorPage({ pageId }) {
   return (
     <section className="page color-page">
       <div className="color-head">
-        <a href="#/" className="back-link">← Все картинки</a>
+        <RouteLink to="/" className="back-link">← Все картинки</RouteLink>
         <h1>{page.title}</h1>
         <Elephant
           pose="paint"

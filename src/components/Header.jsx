@@ -5,7 +5,7 @@ const LINKS = [
 ];
 
 import brandLogo from '../assets/webtech-logo.svg';
-import { SNOWFALL_PATH } from '../lib/router.js';
+import { RouteLink, SNOWFALL_PATH } from '../lib/router.js';
 import { unlock } from '../lib/secrets.js';
 import QuickBar from './QuickBar.jsx';
 
@@ -23,7 +23,7 @@ const treeFair = (e) => {
 export default function Header({ route }) {
   return (
     <header className="header">
-      <a href="#/" className="logo">
+      <RouteLink to="/" className="logo">
         {/* логотип WebTech ведёт на ярмарку, а не на главную */}
         <img src={brandLogo} alt="WebTech Department" className="logo-brand" title="Ярмарка WebTech" onClick={openFair} />
         <span className="logo-sep" aria-hidden />
@@ -41,19 +41,19 @@ export default function Header({ route }) {
           🎄
         </span>
         <span>{route.startsWith('/snowflake') ? 'Новогодние снежинки' : route.startsWith('/gallery') ? 'Новогодняя галерея' : 'Новогодняя раскраска'}</span>
-      </a>
+      </RouteLink>
       <nav className="nav">
         {LINKS.map((l) => (
-          <a key={l.href} href={`#${l.href}`} className={`nav-link ${l.match(route) ? 'active' : ''}`}>
+          <RouteLink key={l.href} to={l.href} className={`nav-link ${l.match(route) ? 'active' : ''}`}>
             {l.label}
-          </a>
+          </RouteLink>
         ))}
       </nav>
       <div className="header-right">
         <QuickBar />
-        <a className="snow-toggle" href={`#${SNOWFALL_PATH}`} title="Хоровод слоников и снегопад из снежинок">
+        <RouteLink className="snow-toggle" to={SNOWFALL_PATH} title="Хоровод слоников и снегопад из снежинок">
           ❄️<span>Мой снегопад</span>
-        </a>
+        </RouteLink>
       </div>
     </header>
   );
