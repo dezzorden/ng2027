@@ -43,13 +43,11 @@ jobs:
           VITE_API_URL: ${{ vars.API_URL }}
       - name: Stage the site and its direct-link fallback
         run: |
-          mkdir -p pages
-          mv dist pages/snowflakes
-          cp pages/snowflakes/index.html pages/404.html
-          printf '%s\n' '<!doctype html><meta charset="utf-8"><script>location.replace("/snowflakes" + location.search + location.hash)</script><a href="/snowflakes">Открыть раскраски</a>' > pages/index.html
+          cp dist/snowflakes/index.html dist/404.html
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><script>location.replace("/snowflakes" + location.search + location.hash)</script><a href="/snowflakes">Открыть раскраски</a>' > dist/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages
+          path: dist
 
   deploy:
     needs: build

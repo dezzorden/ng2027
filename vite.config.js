@@ -19,6 +19,7 @@ export default defineConfig({
     configurePreviewServer: serveHome,
   }],
   base: sitePath + '/',
+  build: { outDir: 'dist' + sitePath },
   server: {
     proxy: { [sitePath + '/api']: `http://localhost:${process.env.API_PORT || 3000}` },
   },

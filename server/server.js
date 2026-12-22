@@ -1,4 +1,4 @@
-// Сервер новогодней раскраски: раздаёт собранный сайт (dist/) и хранит общие данные,
+// Сервер новогодней раскраски: раздаёт собранный сайт (dist/snowflakes/) и хранит общие данные,
 // чтобы все посетители видели работы друг друга. Без зависимостей — только модули Node.js.
 //
 //   PORT       — порт (по умолчанию 3000)
@@ -31,7 +31,7 @@ const CORS_ORIGINS = String(process.env.CORS_ORIGIN || '').split(',').map((s) =>
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const SITE_PATH = '/snowflakes';
-const DIST_DIR = path.join(ROOT, 'dist');
+const DIST_DIR = path.join(ROOT, 'dist', SITE_PATH);
 
 const LIMITS = {
   json: 6 * 1024 * 1024, // загруженные SVG до 5 МБ + запас
@@ -326,8 +326,9 @@ const TYPES = {
 
 async function staticFile(req, res, urlPath) {
   let file = path.normalize(path.join(DIST_DIR, decodeURIComponent(urlPath)));
-  if (!file.startsWith(DIST_DIR)) return fail(res, 403, 'Нельзя');
+  if (file !== DIST_DIR && !file.startsWith(DIST_DIR + path.sep)) return fail(res, 403, 'Нельзя');
   let stat = await fsp.stat(file).catch(() => null);
+  if (!stat && urlPath.startsWith('/assets/')) return fail(res, 404, 'Файл не найден');
   if (!stat || stat.isDirectory()) {
     file = path.join(DIST_DIR, 'index.html');
     stat = await fsp.stat(file).catch(() => null);
