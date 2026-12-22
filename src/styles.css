@@ -112,6 +112,12 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .head-elephant .elephant-tip, .hero-elephant.right .elephant-tip { left: auto; right: 0; transform: none; }
 .head-elephant .elephant-tip::after, .hero-elephant.right .elephant-tip::after { left: auto; right: 30px; }
 .head-elephant .elephant-tip { bottom: auto; top: calc(100% + 10px); }
+.head-elephant.has-tip-label .elephant-tip { top: calc(100% + 24px); }
+.elephant-tip-label {
+  position: absolute; top: 100%; left: 0; right: 0;
+  color: var(--muted); font-size: 11px; line-height: 15px; font-weight: 600; text-align: center;
+}
+.elephant-btn:hover .elephant-tip-label, .elephant-btn:focus-visible .elephant-tip-label { color: var(--gold); }
 .head-elephant .elephant-tip::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff; }
 .hero-elephant.left .elephant-tip { left: 0; transform: none; }
 .hero-elephant.left .elephant-tip::after { left: 30px; }
@@ -152,6 +158,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 .hero-elephant.elephant-cut { width: 173px; }
 .head-elephant { margin-left: auto; align-self: flex-end; height: 92px; margin-bottom: -10px; }
 .head-elephant.elephant-paint { width: 126px; }
+.head-elephant.has-tip-label { margin-bottom: 4px; }
 .head-elephant.elephant-cut { width: 106px; }
 @media (max-width: 1100px) {
   .hero-scene { padding-top: 120px; min-height: 0; }
@@ -277,13 +284,37 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
 
 .canvas-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .canvas {
-  width: 100%; max-width: 640px;
-  background: #fff; border-radius: var(--radius); padding: 14px;
-  box-shadow: var(--shadow), 0 0 0 6px rgba(244, 201, 93, .25);
   cursor: crosshair; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .canvas.eraser { cursor: cell; }
-.coloring-svg { width: 100%; height: auto; display: block; max-height: calc(100vh - 250px); }
+.canvas-zoom {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  width: 100%; max-width: 640px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+}
+.canvas-zoom .btn { padding: 6px 11px; min-height: 36px; }
+.canvas-zoom-value { min-width: 65px; font-variant-numeric: tabular-nums; }
+.canvas-zoom .canvas-pan { margin-inline-start: auto; }
+.canvas-zoom .btn[aria-pressed="true"] { background: var(--gold); color: #1d1a0f; }
+.canvas-frame {
+  --color-fit-height: max(220px, calc(100vh - 280px));
+  --color-gutter: 12px;
+  width: 100%; max-width: 640px; max-height: calc(var(--color-fit-height) + 2 * var(--color-gutter));
+  overflow: auto; container-type: inline-size;
+}
+.canvas-frame .coloring-canvas {
+  display: flex; justify-content: center;
+  width: max-content; min-width: 100%; padding: var(--color-gutter);
+}
+.canvas-frame.panning { touch-action: none; }
+.canvas-frame.panning .coloring-canvas { cursor: grab; }
+.canvas-frame.zoom-target .coloring-canvas { cursor: zoom-in; }
+.canvas-frame.dragging .coloring-canvas { cursor: grabbing; }
+.canvas-frame:is(.panning, .zoom-target, .dragging) [data-region]:hover { filter: none; }
+.coloring-svg {
+  display: block; flex: none; height: auto;
+  width: calc(min(100cqw - 2 * var(--color-gutter), var(--color-fit-height) * var(--color-aspect)) * var(--color-zoom));
+}
 .coloring-svg [data-region] { transition: fill .18s ease; }
 .coloring-svg [data-region]:hover { filter: brightness(.94); }
 .coloring-svg .pop { animation: pop .3s ease; transform-box: fill-box; transform-origin: center; }
@@ -391,7 +422,7 @@ code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; f
   .workspace { grid-template-columns: 1fr; }
   .toolbar { position: static; order: 2; }
   .palette { grid-template-columns: repeat(8, 1fr); }
-  .coloring-svg { max-height: none; }
+  .canvas-frame { --color-fit-height: max(220px, 65svh); }
 }
 @media (max-width: 560px) {
   .logo { font-size: 21px; }
@@ -1261,6 +1292,29 @@ body:has(.player.is-playing) .stand-art { display: none; }
 @keyframes ufo-star-dot { 0%, 40% { opacity: 1; } 33.4%, 100% { opacity: 0; } }
 @keyframes ufo-star-blink { 0%, 100% { transform: scale(.7); opacity: .35; } 50% { transform: scale(1.5); opacity: .9; } }
 
+/* сигнал расходится от того места, где нажали на звёздочку */
+.ufo-star.activated { animation-play-state: paused; }
+.ufo-star-signal { position: absolute; inset: 0; }
+.ufo-star-signal i { position: absolute; inset: 30%; border-radius: 50%; }
+.ufo-signal-core {
+  background: radial-gradient(circle, #fff 10%, #caffad 37%, transparent 72%);
+  animation: ufo-signal-core .45s ease-out both;
+}
+.ufo-signal-ring {
+  border: 1px solid #a5f8ff; box-shadow: 0 0 5px #7de2ff;
+  animation: ufo-signal-ring .65s ease-out both;
+}
+.ufo-signal-ring.delayed { border-color: #caffad; animation-delay: .12s; }
+@keyframes ufo-signal-core {
+  from { transform: scale(.8); opacity: .9; }
+  to { transform: scale(2); opacity: 0; }
+}
+@keyframes ufo-signal-ring {
+  from { transform: scale(.75); opacity: 0; }
+  18% { opacity: .85; }
+  to { transform: scale(4); opacity: 0; }
+}
+
 /* тарелка */
 .ufo-fly { will-change: transform; }
 .ufo-fly svg { width: 100%; height: 100%; overflow: visible; }
@@ -1273,6 +1327,13 @@ body:has(.player.is-playing) .stand-art { display: none; }
   50% { transform: translate(-29%, -250%) rotate(-12deg) scale(.8); }
   100% { transform: translate(586%, -870%) rotate(16deg) scale(.3); }
 }
+.ufo-fly svg.ufo-greet-hit { pointer-events: visiblePainted; cursor: pointer; }
+.ufo-greet-hit:focus-visible { outline: 2px solid #a5f8ff; outline-offset: 3px; border-radius: 50%; }
+.ufo-alien { animation: ufo-alien-pop .20s ease-out both; }
+.ufo-alien-arm { transform-origin: 4px -9px; animation: ufo-alien-wave .3s ease-in-out 2; }
+.ufo-fella.beam .ep-wave { animation-duration: .6s; animation-iteration-count: 2; }
+@keyframes ufo-alien-pop { from { transform: translateY(10px); opacity: 0; } }
+@keyframes ufo-alien-wave { 50% { transform: rotate(-33deg); } }
 .ufo-bob { animation: ufo-bob 1.2s ease-in-out infinite; will-change: transform; }
 @keyframes ufo-bob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10%) rotate(2deg); } }
 .ufo-lights {
@@ -1348,6 +1409,10 @@ body:has(.player.is-playing) .stand-art { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ufo-star, .ufo-star-halo, .ufo-star-dot, .ufo-bob, .ufo-lights, .ufo-wobble, .ufo-dizzy-spin, .ufo-dizzy-spin b, .ufo-gift, .ufo-gift svg { animation: none; }
   .ufo-star-dot.c0 { opacity: 1; }
+  .ufo-alien, .ufo-alien-arm, .ufo-fella.beam .ep-wave { animation: none; }
+  .ufo-signal-core { animation: none; opacity: .85; }
+  .ufo-signal-ring { animation: none; transform: scale(1.6); opacity: .65; }
+  .ufo-signal-ring.delayed { display: none; }
 }
 
 /* танцы без музыки стоят на паузе: спрятанные танцоры иначе всё равно анимируются и перерисовывают слой слоников */

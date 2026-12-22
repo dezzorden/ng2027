@@ -97,7 +97,7 @@ export async function drawPostcard({ svg, picBg, theme = 'red', to = '', text = 
   ctx.fillStyle = t.frame;
   [[34, 34], [W - 34, 34], [34, H - 34], [W - 34, H - 34]].forEach(([x, y]) => star(ctx, x, y, 26));
 
-  // картинка на «бумажке», чуть повёрнута
+  // Картинка чуть повёрнута. Бумажная подложка нужна снежинке с отдельным фоном.
   const pic = await loadImage(svgToDataUrl(svg));
   const box = 700;
   const ratio = pic.width && pic.height ? pic.width / pic.height : 1;
@@ -106,13 +106,13 @@ export async function drawPostcard({ svg, picBg, theme = 'red', to = '', text = 
   ctx.save();
   ctx.translate(120 + box / 2, H / 2);
   ctx.rotate(-0.035);
-  ctx.shadowColor = 'rgba(0,0,0,.35)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = t.paper;
-  ctx.fillRect(-pw / 2 - 22, -ph / 2 - 22, pw + 44, ph + 44);
-  ctx.shadowColor = 'transparent';
   if (picBg) {
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = 30;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = t.paper;
+    ctx.fillRect(-pw / 2 - 22, -ph / 2 - 22, pw + 44, ph + 44);
+    ctx.shadowColor = 'transparent';
     ctx.fillStyle = picBg;
     ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
   }

@@ -1,5 +1,48 @@
+import christmasTreeVector from './assets/christmas-tree-vector.svg';
+import winterNightLights from './assets/winter-night-lights.svg';
+import giftTower from './assets/gift-tower.svg';
+import gingerbreadFriend from './assets/gingerbread-friend.svg';
+import frostyOrnament from './assets/frosty-ornament.svg';
+import holidayCandle from './assets/holiday-candle.svg';
+import snowGlobeVillage from './assets/snow-globe-village.svg';
+import gooseWithLights from './assets/goose-with-lights.svg';
+import bearInWinterSweater from './assets/bear-in-winter-sweater.svg';
+import treeWithWinterFriends from './assets/tree-with-winter-friends.svg';
+import fatherFrostPatterns from './assets/father-frost-patterns.svg';
+import ornamentsOnFir from './assets/ornaments-on-fir.svg';
+import baubleWithRibbons from './assets/bauble-with-ribbons.svg';
+import starOnTreeTop from './assets/star-on-tree-top.svg';
+import snowmanInLights from './assets/snowman-in-lights.svg';
+import scarfWithFirTrees from './assets/scarf-with-fir-trees.svg';
+import pyramidOfHolidayGifts from './assets/pyramid-of-holiday-gifts.svg';
+import ornamentsOnStrings from './assets/ornaments-on-strings.svg';
+import gingerbreadBauble from './assets/gingerbread-bauble.svg';
+import winterCottageMitten from './assets/winter-cottage-mitten.svg';
+import frostFlowerBauble from './assets/frost-flower-bauble.svg';
+import treeInSnowGlobe from './assets/tree-in-snow-globe.svg';
+import winterFlowerMandala from './assets/winter-flower-mandala.svg';
+import laceChristmasStocking from './assets/lace-christmas-stocking.svg';
+import candleInWinterPatterns from './assets/candle-in-winter-patterns.svg';
+import stainedGlassChristmasTree from './assets/stained-glass-christmas-tree.svg';
+import christmasTreeWithPatterns from './assets/christmas-tree-with-patterns.svg';
+import lacyChristmasTree from './assets/lacy-christmas-tree.svg';
+import ornateFatherFrost from './assets/ornate-father-frost.svg';
+import christmasEveByTheFire from './assets/christmas-eve-by-the-fire.svg';
+import festiveHotCocoa from './assets/festive-hot-cocoa.svg';
+import heartPattern from './assets/heart-pattern.svg';
+import winterBirds from './assets/winter-birds.svg';
+import christmasTreeMandala from './assets/christmas-tree-mandala.svg';
+import baubleWithSnowLace from './assets/bauble-with-snow-lace.svg';
+import mittensFullOfSurprises from './assets/mittens-full-of-surprises.svg';
+import threeCandlesAndHolly from './assets/three-candles-and-holly.svg';
+import baubleElephantInFurCoat from './assets/bauble-elephant-in-fur-coat.svg';
+import baubleElephantInSantaHat from './assets/bauble-elephant-in-santa-hat.svg';
+import minionsDecoratingTree from './assets/minions-decorating-tree.svg';
+import baubleElephantAndFir from './assets/bauble-elephant-and-fir.svg';
+
 // Встроенные картинки-примеры. Каждая фигура с белой заливкой — отдельная область для раскраски.
-// Свои картинки добавляются через страницу «Загрузка».
+// Чтобы добавить встроенную картинку из файла, импортируй SVG и добавь запись в SAMPLE_PAGES.
+// Загрузка через сайт добавляет картинки в отдельный список.
 
 const S = 'fill="#ffffff" stroke="#1f2d3d" stroke-width="3" stroke-linejoin="round"';
 const LOCK = 'fill="none" stroke="#1f2d3d" stroke-linecap="round" stroke-linejoin="round" data-locked="true"';
@@ -131,4 +174,45 @@ export const SAMPLE_PAGES = [
   { id: 'sample-snowman', title: 'Снеговик', svg: snowman, builtin: true, createdAt: 0 },
   { id: 'sample-house', title: 'Пряничный домик', svg: house, builtin: true, createdAt: 0 },
   { id: 'sample-ornament', title: 'Ёлочный шар', svg: ornament, builtin: true, createdAt: 0 },
+  { id: 'christmas-tree-vector', title: 'Новогодняя ёлка у камина', svgUrl: christmasTreeVector, builtin: true, createdAt: 0 },
+  { id: 'winter-night-lights', title: 'Огни зимней ночи', svgUrl: winterNightLights, builtin: true, createdAt: 0 },
+  { id: 'gift-tower', title: 'Башня новогодних подарков', svgUrl: giftTower, builtin: true, createdAt: 0 },
+  { id: 'gingerbread-friend', title: 'Весёлый пряничный человечек', svgUrl: gingerbreadFriend, builtin: true, createdAt: 0 },
+  { id: 'frosty-ornament', title: 'Ёлочная игрушка «Морозные узоры»', svgUrl: frostyOrnament, builtin: true, createdAt: 0 },
+  { id: 'holiday-candle', title: 'Улыбка рождественской свечи', svgUrl: holidayCandle, builtin: true, createdAt: 0 },
+  { id: 'snow-globe-village', title: 'Зимняя сказка в снежном шаре', svgUrl: snowGlobeVillage, builtin: true, createdAt: 0 },
+  { id: 'goose-with-lights', title: 'Гусь в новогодней гирлянде', svgUrl: gooseWithLights, builtin: true, createdAt: 0 },
+  { id: 'bear-in-winter-sweater', title: 'Мишка в зимнем свитере', svgUrl: bearInWinterSweater, builtin: true, createdAt: 0 },
+  { id: 'tree-with-winter-friends', title: 'Ёлка с зимними друзьями', svgUrl: treeWithWinterFriends, builtin: true, createdAt: 0 },
+  { id: 'father-frost-patterns', title: 'Морозные узоры Деда Мороза', svgUrl: fatherFrostPatterns, builtin: true, createdAt: 0 },
+  { id: 'ornaments-on-fir', title: 'Игрушки на еловой ветке', svgUrl: ornamentsOnFir, builtin: true, createdAt: 0 },
+  { id: 'bauble-with-ribbons', title: 'Шар с праздничными лентами', svgUrl: baubleWithRibbons, builtin: true, createdAt: 0 },
+  { id: 'star-on-tree-top', title: 'Звезда на макушке ёлки', svgUrl: starOnTreeTop, builtin: true, createdAt: 0 },
+  { id: 'snowman-in-lights', title: 'Снеговик в огнях гирлянды', svgUrl: snowmanInLights, builtin: true, createdAt: 0 },
+  { id: 'scarf-with-fir-trees', title: 'Шарф с ёлочками', svgUrl: scarfWithFirTrees, builtin: true, createdAt: 0 },
+  { id: 'pyramid-of-holiday-gifts', title: 'Пирамида праздничных подарков', svgUrl: pyramidOfHolidayGifts, builtin: true, createdAt: 0 },
+  { id: 'ornaments-on-strings', title: 'Ёлочные шары на нитях', svgUrl: ornamentsOnStrings, builtin: true, createdAt: 0 },
+  { id: 'gingerbread-bauble', title: 'Пряничный ёлочный шар', svgUrl: gingerbreadBauble, builtin: true, createdAt: 0 },
+  { id: 'winter-cottage-mitten', title: 'Зимний домик в варежке', svgUrl: winterCottageMitten, builtin: true, createdAt: 0 },
+  { id: 'frost-flower-bauble', title: 'Ёлочный шар «Морозный цветок»', svgUrl: frostFlowerBauble, builtin: true, createdAt: 0 },
+  { id: 'tree-in-snow-globe', title: 'Ёлочка в снежном шаре', svgUrl: treeInSnowGlobe, builtin: true, createdAt: 0 },
+  { id: 'winter-flower-mandala', title: 'Мандала «Зимний цветок»', svgUrl: winterFlowerMandala, builtin: true, createdAt: 0 },
+  { id: 'lace-christmas-stocking', title: 'Рождественский носок с узорами', svgUrl: laceChristmasStocking, builtin: true, createdAt: 0 },
+  { id: 'candle-in-winter-patterns', title: 'Свеча в зимних узорах', svgUrl: candleInWinterPatterns, builtin: true, createdAt: 0 },
+  { id: 'stained-glass-christmas-tree', title: 'Витражная ёлка', svgUrl: stainedGlassChristmasTree, builtin: true, createdAt: 0 },
+  { id: 'christmas-tree-with-patterns', title: 'Ёлка со звёздами и сердечками', svgUrl: christmasTreeWithPatterns, builtin: true, createdAt: 0 },
+  { id: 'lacy-christmas-tree', title: 'Кружевная ёлка', svgUrl: lacyChristmasTree, builtin: true, createdAt: 0 },
+  { id: 'ornate-father-frost', title: 'Дед Мороз в морозных узорах', svgUrl: ornateFatherFrost, builtin: true, createdAt: 0 },
+  { id: 'christmas-eve-by-the-fire', title: 'Сочельник у камина', svgUrl: christmasEveByTheFire, builtin: true, createdAt: 0 },
+  { id: 'festive-hot-cocoa', title: 'Кружка рождественского какао', svgUrl: festiveHotCocoa, builtin: true, createdAt: 0 },
+  { id: 'heart-pattern', title: 'Хоровод сердечек', svgUrl: heartPattern, builtin: true, createdAt: 0 },
+  { id: 'winter-birds', title: 'Зимние птички на ветках', svgUrl: winterBirds, builtin: true, createdAt: 0 },
+  { id: 'christmas-tree-mandala', title: 'Мандала «Ёлка и подарки»', svgUrl: christmasTreeMandala, builtin: true, createdAt: 0 },
+  { id: 'bauble-with-snow-lace', title: 'Ёлочный шар «Снежное кружево»', svgUrl: baubleWithSnowLace, builtin: true, createdAt: 0 },
+  { id: 'mittens-full-of-surprises', title: 'Варежки с новогодними сюрпризами', svgUrl: mittensFullOfSurprises, builtin: true, createdAt: 0 },
+  { id: 'three-candles-and-holly', title: 'Три свечи среди остролиста', svgUrl: threeCandlesAndHolly, builtin: true, createdAt: 0 },
+  { id: 'bauble-elephant-in-fur-coat', title: 'Ёлочный шар «Слоник в шубке»', svgUrl: baubleElephantInFurCoat, builtin: true, createdAt: 0 },
+  { id: 'bauble-elephant-in-santa-hat', title: 'Ёлочный шар «Слоник в колпачке»', svgUrl: baubleElephantInSantaHat, builtin: true, createdAt: 0 },
+  { id: 'minions-decorating-tree', title: 'Миньоны наряжают ёлку', svgUrl: minionsDecoratingTree, builtin: true, createdAt: 0 },
+  { id: 'bauble-elephant-and-fir', title: 'Ёлочный шар «Слоник среди еловых веток»', svgUrl: baubleElephantAndFir, builtin: true, createdAt: 0 },
 ];

@@ -21,7 +21,7 @@ export default function HomePage() {
           {pages.map((p) => (
             <a key={p.id} href={`#/color/${encodeURIComponent(p.id)}`} className="card pick-card">
               <div className="thumb">
-                <img src={svgToDataUrl(p.svg)} alt={p.title} loading="lazy" />
+                <img src={p.svgUrl || svgToDataUrl(p.svg)} alt={p.title} loading="lazy" />
               </div>
               <div className="card-body">
                 <span className="card-title">{p.title}</span>

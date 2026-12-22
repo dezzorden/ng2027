@@ -501,13 +501,13 @@ const TIPS = {
   ],
 };
 
-export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOKS[0], className = '' }) {
+export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOKS[0], className = '', firstTip, tipLabel }) {
   const [tip, setTip] = useState(null);
   // подсказке не хватает места сверху (её закрыла бы шапка сайта) — показываем её под слоником
   const [below, setBelow] = useState(false);
   const tipRef = useRef(null);
   const [cheer, setCheer] = useState(false);
-  const tipIndex = useRef(Math.floor(Math.random() * TIPS[pose].length));
+  const tipIndex = useRef(firstTip ? -1 : Math.floor(Math.random() * TIPS[pose].length));
   const timers = useRef({});
 
   useEffect(() => {
@@ -534,7 +534,7 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
 
   const showTip = () => {
     setBelow(false);
-    const list = TIPS[pose];
+    const list = firstTip ? [firstTip, ...TIPS[pose]] : TIPS[pose];
     tipIndex.current = (tipIndex.current + 1) % list.length;
     setTip(list[tipIndex.current]);
     clearTimeout(timers.current.tip);
@@ -542,13 +542,14 @@ export default function Elephant({ pose = 'wave', scarf = '#6c4bd1', look = LOOK
   };
 
   return (
-    <div className={`elephant elephant-${pose} ${cheer ? 'cheer' : ''} ${tip ? 'has-tip' : ''} ${className}`}>
+    <div className={`elephant elephant-${pose} ${cheer ? 'cheer' : ''} ${tip ? 'has-tip' : ''}${tipLabel ? ' has-tip-label' : ''} ${className}`}>
       <button type="button" className="elephant-btn" onClick={showTip} aria-label="Подсказка от слоника">
         <svg viewBox={POSE_VIEW[pose]} className="elephant-svg">
           {/* мягкая тень под ногами — вместо CSS drop-shadow, который пересчитывался на каждом кадре анимации */}
           <ellipse cx={Number(POSE_VIEW[pose].split(' ')[2]) / 2} cy="178" rx="62" ry="5" fill="rgba(0, 0, 0, .22)" />
           <ElephantArt pose={pose} scarf={scarf} look={look} />
         </svg>
+        {tipLabel && <span className="elephant-tip-label" aria-hidden="true">{tipLabel}</span>}
       </button>
       {tip && (
         <div ref={tipRef} className={`elephant-tip${below ? ' below' : ''}`} role="status" onClick={() => setTip(null)}>

@@ -63,6 +63,7 @@ const SKATERS = [
   { scarf: '#8bc34a', look: LOOKS[4], speed: 0.55, phase: 4.2 },
 ];
 const FALL_EVERY = 11000; // раз в 11 с первый слоник падает
+const MAX_RINK_STEP = 50; // мс: после паузы продолжаем движение от последнего кадра
 const SKATE_SCALE = 0.6;
 const STRIDE = 4.2; // рад/с — шаг толчка ногой
 
@@ -140,26 +141,34 @@ function RinkImpl({ fed }) {
   const parts = useRef([]);
   const setPart = (i) => (key) => (el) => ((parts.current[i] ??= {})[key] = el);
   const fxRef = useRef(null);
-  const sim = useRef({ last: 0, angle0: SKATERS[0].phase, order: '', kind: '' });
+  const sim = useRef({ last: 0, time: 0, angle0: SKATERS[0].phase, inner: 0, order: '', kind: '' });
   const [fx, setFx] = useState({ kind: '', flip: false }); // 💫 или снежные брызги у упавшего
 
-  useFrame((t) => {
+  useFrame((elapsed) => {
     const m = sim.current;
+    const step = Math.max(0, Math.min(elapsed - m.last, MAX_RINK_STEP));
+    m.last = elapsed;
+    m.time += step;
+    const t = m.time;
     const pose = fallPose((t % FALL_EVERY) / 1000);
-    // первый слоник стоит на месте, пока лежит и отряхивается, а потом догоняет своё место в кругу
-    // (иначе отстаёт ровно на расстояние до соседа и сливается с ним)
-    const lag = SKATERS[0].phase + (t / 1000) * SKATERS[0].speed - m.angle0;
-    if (pose.moving) m.angle0 += ((t - m.last) / 1000) * (SKATERS[0].speed + Math.min(lag * 0.6, 0.6));
-    m.last = t;
-    // пока отстаёт — едет по внутренней дорожке, чтобы не наезжать на других
-    const inner = Math.min(lag / 0.5, 1);
+    // Пока слоник лежит и отряхивается, его место на льду не меняется.
+    // Затем он догоняет своё место в кругу по внутренней дорожке.
+    if (pose.moving) {
+      const { phase, speed } = SKATERS[0];
+      const target = phase + (t / 1000) * speed;
+      const lag = Math.max(0, target - m.angle0);
+      const dt = step / 1000;
+      m.angle0 += Math.min(lag, dt * (speed + Math.min(lag * 0.6, 0.6)));
+      const inner = Math.min(Math.max(0, target - m.angle0) / 0.5, 1);
+      m.inner += Math.max(-2 * dt, Math.min(inner - m.inner, 2 * dt));
+    }
 
     const pos = SKATERS.map((sk, i) => {
       const a = i === 0 ? m.angle0 : sk.phase + (t / 1000) * sk.speed;
       const p = i === 0 ? pose : { rot: 0, dx: 0 };
       const flip = Math.sin(a) < 0; // едут против часовой: внизу — вправо, вверху — влево
-      const x = RINK.cx + Math.cos(a) * (RINK.rx - 40 - (i === 0 ? inner * 42 : 0)) + p.dx;
-      const y = RINK.cy + Math.sin(a) * (RINK.ry - 10 - (i === 0 ? inner * 9 : 0)) + 4;
+      const x = RINK.cx + Math.cos(a) * (RINK.rx - 40 - (i === 0 ? m.inner * 42 : 0)) + p.dx;
+      const y = RINK.cy + Math.sin(a) * (RINK.ry - 10 - (i === 0 ? m.inner * 9 : 0)) + 4;
       // толчок: нога уходит назад и чуть вверх, другая скользит; руки машут навстречу ногам
       const moving = i !== 0 || pose.moving;
       const ph = (t / 1000) * STRIDE + i * 1.7;

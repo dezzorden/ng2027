@@ -40,28 +40,54 @@ const keyAct = (fn) => ({
 
 /** Странная звёздочка: медленно плывёт по небу, мигает и меняет цвет.
  *  Летает только в свободном небе: правее колеса, левее луны, ниже шапки с заголовком и выше табло. */
-export function UfoStar({ onClick }) {
+export function UfoStar({ onClick, activated }) {
   return (
-    <div className="ufo-star" style={place(520, 140, 44, 44)}>
-      <div className="ufo-star-hit" aria-label="Странная звёздочка" {...keyAct(onClick)}>
-        <i className="ufo-star-halo" />
-        <i className="ufo-star-dot c0" />
-        <i className="ufo-star-dot c1" />
-        <i className="ufo-star-dot c2" />
-      </div>
+    <div className={`ufo-star${activated ? ' activated' : ''}`} style={place(520, 140, 44, 44)}>
+      {activated ? (
+        <div className="ufo-star-signal" aria-hidden="true">
+          <i className="ufo-signal-core" />
+          <i className="ufo-signal-ring" />
+          <i className="ufo-signal-ring delayed" />
+        </div>
+      ) : (
+        <div className="ufo-star-hit" aria-label="Странная звёздочка" {...keyAct(onClick)}>
+          <i className="ufo-star-halo" />
+          <i className="ufo-star-dot c0" />
+          <i className="ufo-star-dot c1" />
+          <i className="ufo-star-dot c2" />
+        </div>
+      )}
     </div>
   );
 }
 
 /** Тарелка над слоником: прилёт, луч, отлёт. phase: 'in' | 'beam' | 'out'. */
-export function Ufo({ x, phase }) {
+export function Ufo({ x, phase, greeted, onGreet }) {
+  const canGreet = phase === 'beam';
   return (
     <>
       <div className={`ufo-beam${phase === 'beam' ? ' on' : ''}`} style={place(x - 70, 424, 140, 256)} aria-hidden />
-      <div className={`ufo-fly ${phase}`} style={place(x - 70, 372, 140, 60)} aria-hidden>
-        <svg className="ufo-bob" viewBox="-70 -38 140 60">
+      <div className={`ufo-fly ${phase}`} style={place(x - 70, 372, 140, 60)}>
+        <svg
+          className={`ufo-bob${canGreet ? ' ufo-greet-hit' : ''}`}
+          viewBox="-70 -38 140 60"
+          aria-hidden={canGreet ? undefined : true}
+          aria-label={canGreet ? 'Помахать НЛО' : undefined}
+          aria-disabled={canGreet && greeted ? true : undefined}
+          {...(canGreet ? keyAct(onGreet) : {})}
+        >
           <ellipse cx="0" cy="-12" rx="26" ry="22" fill="#bfefff" opacity=".85" />
           <ellipse cx="-8" cy="-20" rx="7" ry="9" fill="#fff" opacity=".7" />
+          {greeted && (
+            <g className="ufo-alien">
+              <ellipse cx="-3" cy="-9" rx="8" ry="7" fill="#67c75e" />
+              <path className="ufo-alien-arm" d="M4 -9Q11 -9 14 -16l2 -4" fill="none" stroke="#67c75e" strokeWidth="3.5" strokeLinecap="round" />
+              <ellipse cx="-3" cy="-18" rx="10" ry="8" fill="#a7ea75" stroke="#448756" strokeWidth="1" />
+              <ellipse cx="-7" cy="-19" rx="1.6" ry="2.3" fill="#263c47" />
+              <ellipse cx="1" cy="-19" rx="1.6" ry="2.3" fill="#263c47" />
+              <path d="M-6 -15q3 2 6 0" fill="none" stroke="#263c47" strokeWidth="1" strokeLinecap="round" />
+            </g>
+          )}
           <ellipse cx="0" cy="2" rx="66" ry="17" fill="#8a94a6" />
           <ellipse cx="0" cy="-2" rx="62" ry="12" fill="#c4ccd9" />
           <ellipse cx="0" cy="11" rx="30" ry="7" fill="#5b6475" />
@@ -99,7 +125,7 @@ const H = 182;
  * Похищенный слоник — копия стоящего в своём HTML-блоке (пока он в пути, настоящий спрятан).
  * phase: 'beam' — поднимается лучом; 'out' | 'gone' — его нет; 'back' — идёт с левого края; 'dizzy' — пошатывается на месте.
  */
-export function UfoFella({ x, phase, look, scarf, hold }) {
+export function UfoFella({ x, phase, greeted, look, scarf, hold }) {
   if (phase === 'out' || phase === 'gone') return null;
   const w = W * S;
   const style = { ...place(x - 95 * S, 676 - 176 * S, w, H * S) };
@@ -112,7 +138,7 @@ export function UfoFella({ x, phase, look, scarf, hold }) {
     <div className={`ufo-fella ${phase}${phase === 'back' ? ' ep-walk' : ''}`} style={style} aria-hidden>
       <div className={wobble ? 'ufo-wobble' : undefined}>
         <svg viewBox={POSE_VIEW.wave} overflow="visible">
-          <ElephantArt pose="wave" look={look} scarf={scarf} hold={hold} waving={false} />
+          <ElephantArt pose="wave" look={look} scarf={scarf} hold={hold} waving={phase === 'beam' && greeted === true} />
         </svg>
         {/* звёздочки кружат по ровной орбите над головой и качаются вместе со слоником */}
         {wobble && (

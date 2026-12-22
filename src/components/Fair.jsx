@@ -582,7 +582,7 @@ export default function Fair({ onClose }) {
     unlock('ufo');
     later(() => setUfo({ i, phase: 'beam' }), T.beam);
     later(() => {
-      setUfo({ i, phase: 'out' });
+      setUfo((current) => ({ ...current, phase: 'out' }));
       setUfoGift({ id: ++nextId.current, x: BUYERS[i].x + 70 });
       ufoWitness(i);
     }, T.out);
@@ -601,6 +601,9 @@ export default function Fair({ onClose }) {
       later(() => setFed((f) => (f?.id === id ? null : f)), T.dizzy);
     }, T.back + walk);
     later(() => setUfo(null), T.back + walk + T.dizzy);
+  };
+  const greetUfo = () => {
+    setUfo((current) => current?.phase === 'beam' && !current.greeted ? { ...current, greeted: true } : current);
   };
   // кто видел, как НЛО сбросило подарок: Дед Мороз, если он сейчас на ярмарке, иначе соседний слоник
   const ufoWitness = (i) => {
@@ -780,6 +783,7 @@ export default function Fair({ onClose }) {
               <UfoFella
                 x={BUYERS[ufo.i].x}
                 phase={ufo.phase}
+                greeted={ufo.greeted}
                 look={tones[ufo.i] ? { ...BUYERS[ufo.i].look, tone: tones[ufo.i] } : BUYERS[ufo.i].look}
                 scarf={BUYERS[ufo.i].scarf}
                 hold={BUYERS[ufo.i].hold}
@@ -791,8 +795,12 @@ export default function Fair({ onClose }) {
             <SantaWalk buyers={BUYERS} posRef={santaX} say={santaSay} />
           </svg>
           <div className="ufo-layer">
-            {!ufo && !game && <UfoStar onClick={startUfo} />}
-            {ufo && ['in', 'beam', 'out'].includes(ufo.phase) && <Ufo x={BUYERS[ufo.i].x} phase={ufo.phase} />}
+            {((!ufo && !game) || ufo?.phase === 'in') && (
+              <UfoStar onClick={startUfo} activated={ufo?.phase === 'in'} />
+            )}
+            {ufo && ['in', 'beam', 'out'].includes(ufo.phase) && (
+              <Ufo x={BUYERS[ufo.i].x} phase={ufo.phase} greeted={ufo.greeted} onGreet={greetUfo} />
+            )}
           </div>
           <svg className="fair-layer" viewBox="0 0 1200 700">
             {wish && (
