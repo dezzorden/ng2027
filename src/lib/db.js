@@ -71,8 +71,8 @@ export const isMine = (id) => Boolean(ownerTokens()[id]);
 
 // ---------- запросы ----------
 
-async function request(path, { method = 'GET', body, headers = {}, admin = false } = {}) {
-  const init = { method, headers: { ...headers } };
+async function request(path, { method = 'GET', body, headers = {}, admin = false, signal } = {}) {
+  const init = { method, signal, headers: { ...headers } };
   if (admin) init.headers['X-Admin-Key'] = getAdminKey();
   if (body instanceof Blob) {
     init.body = body;
@@ -83,7 +83,8 @@ async function request(path, { method = 'GET', body, headers = {}, admin = false
   let res;
   try {
     res = await fetch(`${API}/${path}`, init);
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new Error('Нет связи с сервером');
   }
   const data = await res.json().catch(() => ({}));
@@ -126,6 +127,16 @@ const galleryStore = makeStore('gallery', {
 
 export const galleryDb = {
   ...galleryStore,
+  page: async ({ page, size, sort, kind, anchor }, signal) => {
+    const query = new URLSearchParams({ page, size, sort });
+    if (kind) query.set('kind', kind);
+    if (anchor) query.set('anchor', anchor);
+    const result = await request(`gallery?${query}`, { signal });
+    if (!Array.isArray(result.items)) throw new Error('Обновите сервер галереи для поддержки страниц');
+    return result;
+  },
+  preview: (id, signal) => request(`gallery/${encodeURIComponent(id)}/preview`, { signal }),
+  work: (id, signal) => request(`gallery/${encodeURIComponent(id)}`, { signal }),
   /** Удалить все работы (только админ). */
   clear: async () => {
     const res = await request('gallery', { method: 'DELETE', admin: true });

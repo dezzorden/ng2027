@@ -193,6 +193,48 @@ const publicItem = ({ ownerHash, votes, ...item }) => {
   const all = Object.values(votes);
   return { ...item, likes: all.length, likesDay: all.filter((t) => now - t < DAY).length };
 };
+function galleryPage(params) {
+  const size = [12, 24, 36].includes(Number(params.get('size'))) ? Number(params.get('size')) : 12;
+  const sort = params.get('sort');
+  const kind = params.get('kind');
+  const summaries = list('gallery').map((work) => {
+    const { svg, snowflake, ...item } = publicItem(work);
+    return { ...item, kind: item.kind || 'coloring', snowflake: snowflake ? { bg: snowflake.bg } : undefined };
+  });
+  const counts = { all: summaries.length, coloring: 0, snowflake: 0 };
+  const daily = {};
+  for (const item of summaries) {
+    counts[item.kind] = (counts[item.kind] ?? 0) + 1;
+    if ((item.likesDay ?? 0) > (daily[item.kind]?.likesDay ?? 0)) daily[item.kind] = item;
+  }
+
+  const ranked = [...summaries].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
+  const topIds = (works) => works.slice(0, 3).filter((item) => item.likes > 0).map((item) => item.id);
+  const popular = topIds(ranked);
+  const popularByKind = {
+    coloring: topIds(ranked.filter((item) => item.kind === 'coloring')),
+    snowflake: topIds(ranked.filter((item) => item.kind === 'snowflake')),
+  };
+  let ordered = summaries;
+  if (sort === 'oldest') ordered = [...summaries].reverse();
+  if (sort === 'likes') ordered = ranked;
+  if (sort === 'fewest-likes') ordered = [...summaries].sort((a, b) => (a.likes ?? 0) - (b.likes ?? 0));
+
+  const filtered = kind ? ordered.filter((item) => item.kind === kind) : ordered;
+  const total = filtered.length;
+  const pageCount = Math.max(1, Math.ceil(total / size));
+  const requested = Math.trunc(Number(params.get('page'))) || 1;
+  const anchor = params.get('anchor');
+  const anchorIndex = anchor ? filtered.findIndex((item) => item.id === anchor) : -1;
+  const page = anchorIndex >= 0 ? Math.floor(anchorIndex / size) + 1 : Math.max(1, Math.min(requested, pageCount));
+  const start = (page - 1) * size;
+  return {
+    items: filtered.slice(start, start + size), counts, total, page, pageCount, daily, popular, popularByKind,
+    previousId: filtered[start - 1]?.id,
+    nextId: filtered[start + size]?.id,
+  };
+}
+
 const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, SCORES.name) || 'Слоник';
 const topScores = () => [...mem.scores.values()].sort((a, b) => b.score - a.score || a.createdAt - b.createdAt);
 const isOwner = (req, item) => {
@@ -202,7 +244,7 @@ const isOwner = (req, item) => {
 
 const trackMeta = ({ id, title, type, createdAt }) => ({ id, title, type, createdAt, url: `api/tracks/${id}/file` });
 
-async function api(req, res, parts) {
+async function api(req, res, parts, params) {
   const [store, id, sub] = parts;
   const method = req.method;
 
@@ -245,9 +287,13 @@ async function api(req, res, parts) {
 
   // чтение — для всех
   if (method === 'GET') {
+    if (store === 'gallery' && !id && params.has('page')) return send(res, 200, galleryPage(params));
     if (!id) return send(res, 200, list(store).map(store === 'tracks' ? trackMeta : publicItem));
     const item = mem[store].get(id);
     if (!item) return fail(res, 404, 'Не найдено');
+    if (store === 'gallery' && sub === 'preview') {
+      return send(res, 200, { svg: item.svg }, { 'Cache-Control': 'private, max-age=300' });
+    }
     if (store === 'tracks' && sub === 'file') {
       const file = path.join(storeDir(store), `${id}.bin`);
       res.writeHead(200, { 'Content-Type': item.type || 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
@@ -368,7 +414,7 @@ http
             return res.end();
           }
         }
-        return await api(req, res, route.slice(5).split('/').filter(Boolean));
+        return await api(req, res, route.slice(5).split('/').filter(Boolean), url.searchParams);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'Метод не поддерживается');
       if (url.pathname === '/' || url.pathname === SITE_PATH + '/') {

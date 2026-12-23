@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 // clear — убрать затемнение и размытие фона (например, чтобы был виден салют после сохранения)
 // top — поверх ярмарки и снегопада; wide — широкое окно (открытка, альбом)
-export default function Modal({ title, onClose, children, clear = false, top = false, wide = false }) {
+export default function Modal({ title, onClose, children, clear = false, top = false, wide = false, portalTarget = document.body }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -20,6 +20,6 @@ export default function Modal({ title, onClose, children, clear = false, top = f
         {children}
       </div>
     </div>,
-    document.body
+    portalTarget
   );
 }

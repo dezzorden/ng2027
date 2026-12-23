@@ -6,7 +6,7 @@ import { downloadDataUrl, safeFileName } from '../lib/svg.js';
 import { unlock } from '../lib/secrets.js';
 
 /** Окно «Открытка»: выбрать рамку, написать поздравление, скачать или скопировать. */
-export default function Postcard({ svg, picBg, title, onClose }) {
+export default function Postcard({ svg, picBg, title, onClose, portalTarget }) {
   const [theme, setTheme] = useState('red');
   const [to, setTo] = useState('Дорогие коллеги');
   const [text, setText] = useState(CARD_WISHES[0]);
@@ -50,7 +50,7 @@ export default function Postcard({ svg, picBg, title, onClose }) {
   };
 
   return (
-    <Modal title="Открытка" onClose={onClose} wide>
+    <Modal title="Открытка" onClose={onClose} portalTarget={portalTarget} wide>
       <div className="card-preview">{url ? <img src={url} alt="Открытка" /> : <span>Рисуем…</span>}</div>
       <div className="card-themes seg three">
         {Object.entries(CARD_THEMES).map(([k, t]) => (

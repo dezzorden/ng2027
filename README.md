@@ -148,6 +148,37 @@ location ^~ /ng/ {
   scp -r root@2.56.120.241:/var/lib/ng ~/ng-backup-$(date +%F)
   ```
 
+## Публикация на IIS
+
+В IIS Manager проверьте **Physical Path** для `/snowflakes`. Если это виртуальный каталог
+или приложение, его физическая папка должна содержать `index.html`, `assets/` и `music/`
+из `dist/snowflakes/`. Если `/snowflakes` — обычный каталог внутри сайта, скопируйте
+папку `dist/snowflakes` в физический корень сайта целиком. Сверьте имена файлов JS и CSS
+из HTML на сервере с файлами в его каталоге `assets/`.
+
+Когда фронтенд раздаёт IIS, а API работает на другом адресе, задайте `VITE_API_URL`
+перед сборкой и добавьте домен фронтенда в `CORS_ORIGIN` на сервере API. Если IIS проксирует
+всё приложение в Node.js, передавайте путь `/snowflakes/…` вместе с префиксом.
+
+При статической раздаче для прямых ссылок добавьте это правило в
+`system.webServer/rewrite/rules` существующего **корневого** `web.config` сайта,
+перед общим правилом приложения. Для правила нужен установленный модуль IIS URL Rewrite.
+
+```xml
+<rule name="Snowflakes pages" stopProcessing="true">
+  <match url="^snowflakes(?:/?|/(?:color/[^/]+|gallery(?:/[^/]+)?|snowflake(?:/[^/]+)?|fair|snowfall|zagruzka-kartinok-ded-moroz)/?)$" />
+  <conditions>
+    <add input="{REQUEST_METHOD}" pattern="^(GET|HEAD)$" />
+  </conditions>
+  <action type="Rewrite" url="snowflakes/index.html" />
+</rule>
+```
+
+Если файл присутствует, но IIS возвращает 404, проверьте `sc-status`, `sc-substatus`
+и `sc-win32-status` для запроса к `/snowflakes/assets/…` в журнале IIS.
+`404.0` требует проверки пути к файлу и правил маршрутизации, `404.3` — MIME-типов,
+`404.4` — обработчика статических файлов.
+
 ## Разработка
 
 ```bash

@@ -37,7 +37,7 @@ export default function HomePage() {
           {shelves.filter((shelf) => shelf.pages.length > 0).map((shelf) => (
             <section key={shelf.id} className="album-shelf" aria-labelledby={`album-${shelf.id}`} style={{ '--shelf-accent': shelf.accent }}>
               <h2 id={`album-${shelf.id}`}>{shelf.title}</h2>
-              <div className="album-grid">
+              <div className="album-sheets">
                 {shelf.pages.map((page) => (
                   <RouteLink key={page.id} to={`/color/${encodeURIComponent(page.id)}`} className="album-sheet">
                     <div className="album-preview">
