@@ -25,7 +25,42 @@ const PALETTE = [
   '#6f4518', '#e9ecef', '#adb5bd', '#495057', '#ffffff', '#111111',
 ];
 
-export default function ColorPage({ pageId }) {
+export default function ColorPage({ pageId, editId }) {
+  return editId ? <SavedColorPage editId={editId} /> : <NewColorPage pageId={pageId} />;
+}
+
+function ColorUnavailable({ title, message, saved = false }) {
+  return (
+    <section className="page empty">
+      <h2>{title}</h2>
+      {message && <p>{message}</p>}
+      <RouteLink className="btn" to={saved ? '/gallery/coloring' : '/'}>
+        {saved ? '← В галерею' : '← К выбору картинок'}
+      </RouteLink>
+    </section>
+  );
+}
+
+function SavedColorPage({ editId }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    galleryDb.editableColoring(editId, controller.signal).then((work) => {
+      if (controller.signal.aborted) return;
+      setResult({ work, prepared: prepareSvg(work.svg, { restoreColors: true }) });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setResult({ error: error.message });
+    });
+    return () => controller.abort();
+  }, [editId]);
+
+  if (!result) return <div className="page loading">Загружаем работу…</div>;
+  if (result.error) return <ColorUnavailable title="Не удалось открыть работу" message={result.error} saved />;
+  const { work, prepared } = result;
+  return <ColorEditor page={{ id: work.pageId, title: work.pageTitle || work.title }} prepared={prepared} savedWork={work} />;
+}
+
+function NewColorPage({ pageId }) {
   const pages = usePages();
   const page = pages?.find((p) => p.id === pageId);
   const svgUrl = page?.svgUrl;
@@ -60,6 +95,15 @@ export default function ColorPage({ pageId }) {
     }
   }, [svg, loadingSvg, downloadError]);
 
+  if (!pages || loadingSvg) return <div className="page loading">Загружаем…</div>;
+  if (!page || !prepared || prepared.error) {
+    return <ColorUnavailable title={page ? 'Не удалось открыть картинку' : 'Картинка не найдена'} message={prepared?.error} />;
+  }
+  return <ColorEditor page={page} prepared={prepared} />;
+}
+
+function ColorEditor({ page, prepared, savedWork }) {
+  const [work, setWork] = useState(savedWork);
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
   const zoomCenter = useRef(null);
@@ -74,8 +118,8 @@ export default function ColorPage({ pageId }) {
   const zoomPercent = Math.round(zoom * 100);
   const [color, setColor] = useState(PALETTE[0]);
   const [tool, setTool] = useState('fill');
-  const [fills, setFills] = useState({});
-  const [stickers, setStickers] = useState([]); // { id, emoji, x, y, size } в координатах картинки
+  const [fills, setFills] = useState(prepared.fills);
+  const [stickers, setStickers] = useState(prepared.stickers); // { id, emoji, x, y, size } в координатах картинки
   const [sticker, setSticker] = useState(STICKERS[0]);
   const [stickerSize, setStickerSize] = useState(1);
   const [history, setHistory] = useState([]); // снимки { fills, stickers }
@@ -314,24 +358,13 @@ export default function ColorPage({ pageId }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!pages || loadingSvg) return <div className="page loading">Загружаем…</div>;
-  if (!page || prepared?.error) {
-    return (
-      <section className="page empty">
-        <h2>{page ? 'Не удалось открыть картинку' : 'Картинка не найдена'}</h2>
-        {prepared?.error && <p>{prepared.error}</p>}
-        <RouteLink className="btn" to="/">← К выбору картинок</RouteLink>
-      </section>
-    );
-  }
-
   const getResult = () => serializeColored(hostRef.current.querySelector('svg'));
   const filledCount = Object.keys(fills).length + stickers.length;
 
   return (
     <section className="page color-page">
       <div className="color-head">
-        <RouteLink to="/" className="back-link">← Все картинки</RouteLink>
+        <RouteLink to={savedWork ? '/gallery/coloring' : '/'} className="back-link">{savedWork ? '← В галерею' : '← Все картинки'}</RouteLink>
         <h1>{page.title}</h1>
         <Elephant
           pose="paint"
@@ -412,7 +445,7 @@ export default function ColorPage({ pageId }) {
             <button className="btn ghost wide" onClick={() => setCard(getResult())} disabled={!filledCount}>
               💌 Сделать открытку
             </button>
-            <button className="btn primary" onClick={() => setSaveOpen(true)} disabled={!filledCount}>
+            <button className="btn primary" onClick={() => setSaveOpen(true)} disabled={!filledCount && !work}>
               💾 Сохранить
             </button>
           </div>
@@ -479,6 +512,8 @@ export default function ColorPage({ pageId }) {
       {saveOpen && (
         <SaveDialog
           page={page}
+          work={work}
+          onSaved={setWork}
           getResult={getResult}
           onClose={() => setSaveOpen(false)}
         />
@@ -488,8 +523,8 @@ export default function ColorPage({ pageId }) {
   );
 }
 
-function SaveDialog({ page, getResult, onClose }) {
-  const [caption, setCaption] = useState('');
+function SaveDialog({ page, work, getResult, onSaved, onClose }) {
+  const [caption, setCaption] = useState(work?.title ?? '');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [svg] = useState(getResult);
@@ -498,14 +533,11 @@ function SaveDialog({ page, getResult, onClose }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await galleryDb.put({
-        id: uid(),
-        title: caption.trim() || page.title,
-        svg,
-        pageId: page.id,
-        pageTitle: page.title,
-        createdAt: Date.now(),
-      });
+      const title = caption.trim() || page.title;
+      const result = work
+        ? await galleryDb.updateColoring(work.id, { title, svg })
+        : await galleryDb.put({ title, svg, pageId: page.id, pageTitle: page.title });
+      onSaved(result);
       setSaved(true);
       celebrate();
       toast('Работа сохранена в галерею ✨');
@@ -543,7 +575,7 @@ function SaveDialog({ page, getResult, onClose }) {
           <div className="modal-actions center">
             <button type="button" className="btn ghost" onClick={onClose}>Отмена</button>
             <button type="submit" className="btn primary" disabled={busy}>
-              {busy ? 'Сохраняем…' : 'Сохранить в галерею'}
+              {busy ? 'Сохраняем…' : work ? 'Сохранить изменения' : 'Сохранить в галерею'}
             </button>
           </div>
         </form>

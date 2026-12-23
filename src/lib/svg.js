@@ -10,7 +10,7 @@ const NON_RENDERED = 'defs, clipPath, mask, pattern, symbol, marker, linearGradi
  *  - помечает каждую фигуру атрибутом data-region — это и есть «области» для заливки.
  * Фигуры с атрибутом data-locked="true" (или классом no-fill) не закрашиваются.
  */
-export function prepareSvg(raw) {
+export function prepareSvg(raw, { restoreColors = false } = {}) {
   const doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
   if (doc.querySelector('parsererror')) {
     throw new Error('Файл повреждён или не является SVG');
@@ -46,6 +46,7 @@ export function prepareSvg(raw) {
   }
 
   // --- области ---
+  const fills = {};
   let regions = 0;
   svg.querySelectorAll(SHAPES).forEach((el) => {
     if (el.closest(NON_RENDERED)) return;
@@ -55,10 +56,26 @@ export function prepareSvg(raw) {
       el.setAttribute('pointer-events', 'none');
       return;
     }
-    el.setAttribute('data-region', String(regions++));
+    const id = String(regions++);
+    el.setAttribute('data-region', id);
+    if (restoreColors && el.style.fill) fills[id] = el.style.fill;
   });
 
-  return { markup: new XMLSerializer().serializeToString(svg), regions };
+  const stickers = [];
+  if (restoreColors) {
+    const layer = svg.querySelector(':scope > g[data-stickers]');
+    for (const text of layer?.querySelectorAll('text[data-sticker]') ?? []) {
+      const x = Number(text.getAttribute('x'));
+      const y = Number(text.getAttribute('y'));
+      const size = Number(text.getAttribute('font-size'));
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(size) && size > 0) {
+        stickers.push({ id: text.getAttribute('data-sticker'), emoji: text.textContent, x, y, size });
+      }
+    }
+    layer?.remove();
+  }
+
+  return { markup: new XMLSerializer().serializeToString(svg), regions, fills, stickers };
 }
 
 /**

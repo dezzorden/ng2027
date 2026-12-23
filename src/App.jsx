@@ -29,6 +29,7 @@ export default function App() {
 
   let page;
   const fullscreen = route === FAIR_PATH || route === SNOWFALL_PATH;
+  const editColorMatch = route.match(/^\/gallery\/coloring\/([^/]+)\/edit$/);
   const colorMatch = route.match(/^\/color\/(.+)$/);
   const galleryMatch = route.match(/^\/gallery(?:\/(\w+))?$/);
   const snowMatch = route.match(/^\/snowflake(?:\/(.+))?$/);
@@ -36,6 +37,9 @@ export default function App() {
     page = <Fair onClose={goBack} />;
   } else if (route === SNOWFALL_PATH) {
     page = <Snowfall onClose={goBack} />;
+  } else if (editColorMatch) {
+    const editId = decodeURIComponent(editColorMatch[1]);
+    page = <ColorPage key={`edit-${editId}`} editId={editId} />;
   } else if (colorMatch) {
     const id = decodeURIComponent(colorMatch[1]);
     page = <ColorPage key={id} pageId={id} />;

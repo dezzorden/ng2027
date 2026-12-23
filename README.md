@@ -166,7 +166,7 @@ location ^~ /ng/ {
 
 ```xml
 <rule name="Snowflakes pages" stopProcessing="true">
-  <match url="^snowflakes(?:/?|/(?:color/[^/]+|gallery(?:/[^/]+)?|snowflake(?:/[^/]+)?|fair|snowfall|zagruzka-kartinok-ded-moroz)/?)$" />
+  <match url="^snowflakes(?:/?|/(?:color/[^/]+|gallery(?:/(?:[^/]+|coloring/[^/]+/edit))?|snowflake(?:/[^/]+)?|fair|snowfall|zagruzka-kartinok-ded-moroz)/?)$" />
   <conditions>
     <add input="{REQUEST_METHOD}" pattern="^(GET|HEAD)$" />
   </conditions>

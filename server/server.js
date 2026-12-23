@@ -80,6 +80,19 @@ async function remove(store, id) {
   if (store === 'tracks') await fsp.rm(path.join(storeDir(store), `${id}.bin`), { force: true });
 }
 
+// Сохранение рисунка, сердечки и удаление одной работы идут по очереди.
+const galleryWrites = new Map();
+async function withGalleryWrite(id, write) {
+  const previous = galleryWrites.get(id) ?? Promise.resolve();
+  const pending = previous.catch(() => {}).then(write);
+  galleryWrites.set(id, pending);
+  try {
+    return await pending;
+  } finally {
+    if (galleryWrites.get(id) === pending) galleryWrites.delete(id);
+  }
+}
+
 const list = (store) => [...mem[store].values()].sort((a, b) => b.createdAt - a.createdAt);
 
 // ---------- ключ администратора ----------
@@ -117,10 +130,12 @@ function cleanSnowflake(sf) {
   return { cuts: clean, paper, bg, rays };
 }
 
+const isGallerySvg = (svg) => /^\s*<svg[\s>]/i.test(svg) && svg.length <= LIMITS.gallerySvg;
+
 function cleanGalleryItem(body) {
   const kind = body.kind === 'snowflake' ? 'snowflake' : 'coloring';
   const svg = String(body.svg || '');
-  if (!/^\s*<svg[\s>]/i.test(svg) || svg.length > LIMITS.gallerySvg) return null;
+  if (!isGallerySvg(svg)) return null;
   const item = {
     id: crypto.randomUUID(),
     kind,
@@ -256,18 +271,45 @@ async function api(req, res, parts, params) {
 
   // сердечко работе — любой, один голос с браузера (X-Voter)
   if (store === 'gallery' && id && sub === 'like' && (method === 'POST' || method === 'DELETE')) {
-    const item = mem.gallery.get(id);
-    if (!item) return fail(res, 404, 'Не найдено');
     const voter = String(req.headers['x-voter'] || '');
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(voter)) return fail(res, 400, 'Нет голоса');
     if (rateLimited(req, LIKE_RATE, 'like')) return fail(res, 429, 'Слишком много сердечек, передохни чуть-чуть');
-    const key = sha256(voter).toString('hex').slice(0, 24);
-    const votes = { ...(item.votes || {}) };
-    if (method === 'POST') votes[key] ??= Date.now();
-    else delete votes[key];
-    await save('gallery', { ...item, votes });
-    const { likes = 0, likesDay = 0 } = publicItem({ ...item, votes });
-    return send(res, 200, { id, likes, likesDay, liked: method === 'POST' });
+    return withGalleryWrite(id, async () => {
+      const item = mem.gallery.get(id);
+      if (!item) return fail(res, 404, 'Не найдено');
+      const key = sha256(voter).toString('hex').slice(0, 24);
+      const votes = { ...(item.votes || {}) };
+      if (method === 'POST') votes[key] ??= Date.now();
+      else delete votes[key];
+      const updated = { ...item, votes };
+      await save('gallery', updated);
+      const { likes = 0, likesDay = 0 } = publicItem(updated);
+      return send(res, 200, { id, likes, likesDay, liked: method === 'POST' });
+    });
+  }
+
+  if (store === 'gallery' && id && sub === 'edit' && (method === 'GET' || method === 'PUT')) {
+    const check = (item) => {
+      if (!item || (item.kind && item.kind !== 'coloring')) return fail(res, 404, 'Раскраска не найдена');
+      if (!isOwner(req, item)) return fail(res, 403, 'Продолжить раскрашивать можно только свою работу');
+      return true;
+    };
+    const item = mem.gallery.get(id);
+    if (!check(item)) return;
+    if (method === 'GET') return send(res, 200, publicItem(item));
+
+    if (rateLimited(req)) return fail(res, 429, 'Слишком много сохранений, попробуй чуть позже');
+    const body = await readJson(req);
+    const svg = String(body?.svg || '');
+    if (!isGallerySvg(svg)) return fail(res, 400, 'Неверные данные работы');
+    return withGalleryWrite(id, async () => {
+      const current = mem.gallery.get(id);
+      if (!check(current)) return;
+      const updated = { ...current, title: cleanTitle(body.title, current.title), svg,
+        updatedAt: Math.max(Date.now(), (current.updatedAt || 0) + 1) };
+      await save('gallery', updated);
+      return send(res, 200, publicItem(updated));
+    });
   }
 
   // рекорд в «Поймай мандарин» — любой
@@ -316,11 +358,13 @@ async function api(req, res, parts, params) {
 
   // удалить работу из галереи — автор или админ
   if (store === 'gallery' && method === 'DELETE' && id) {
-    const item = mem.gallery.get(id);
-    if (!item) return fail(res, 404, 'Не найдено');
-    if (!isAdmin(req) && !isOwner(req, item)) return fail(res, 403, 'Удалить можно только свою работу');
-    await remove('gallery', id);
-    return send(res, 200, { ok: true });
+    return withGalleryWrite(id, async () => {
+      const item = mem.gallery.get(id);
+      if (!item) return fail(res, 404, 'Не найдено');
+      if (!isAdmin(req) && !isOwner(req, item)) return fail(res, 403, 'Удалить можно только свою работу');
+      await remove('gallery', id);
+      return send(res, 200, { ok: true });
+    });
   }
 
   // всё остальное — только администратор
@@ -328,7 +372,7 @@ async function api(req, res, parts, params) {
 
   if (store === 'gallery' && method === 'DELETE' && !id) {
     const ids = [...mem.gallery.keys()];
-    for (const gid of ids) await remove('gallery', gid);
+    for (const gid of ids) await withGalleryWrite(gid, () => remove('gallery', gid));
     return send(res, 200, { ok: true, removed: ids.length });
   }
   if (method === 'DELETE' && id) {

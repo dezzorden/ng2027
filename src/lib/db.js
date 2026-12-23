@@ -135,7 +135,17 @@ export const galleryDb = {
     if (!Array.isArray(result.items)) throw new Error('Обновите сервер галереи для поддержки страниц');
     return result;
   },
-  preview: (id, signal) => request(`gallery/${encodeURIComponent(id)}/preview`, { signal }),
+  preview: (id, version, signal) => request(`gallery/${encodeURIComponent(id)}/preview?v=${version ?? 0}`, { signal }),
+  editableColoring: (id, signal) => request(`gallery/${encodeURIComponent(id)}/edit`, {
+    signal, headers: { 'X-Owner-Token': ownerTokens()[id] || '' },
+  }),
+  updateColoring: async (id, body) => {
+    const saved = await request(`gallery/${encodeURIComponent(id)}/edit`, {
+      method: 'PUT', body, headers: { 'X-Owner-Token': ownerTokens()[id] || '' },
+    });
+    window.dispatchEvent(new Event(galleryStore.event));
+    return saved;
+  },
   work: (id, signal) => request(`gallery/${encodeURIComponent(id)}`, { signal }),
   /** Удалить все работы (только админ). */
   clear: async () => {

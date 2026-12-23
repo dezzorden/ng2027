@@ -97,14 +97,14 @@ function WorkRanks({ item, popular, popularByKind }) {
   );
 }
 
-function WorkPreview({ id }) {
+function WorkPreview({ id, version }) {
   const ref = useRef(null);
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const load = () => {
-      galleryDb.preview(id, controller.signal).then(({ svg }) => {
+      galleryDb.preview(id, version, controller.signal).then(({ svg }) => {
         if (!controller.signal.aborted) setPreview({ id, url: svgToDataUrl(svg) });
       }).catch(() => {
         if (!controller.signal.aborted) setPreview({ id, url: null });
@@ -120,7 +120,7 @@ function WorkPreview({ id }) {
       observer.disconnect();
       controller.abort();
     };
-  }, [id]);
+  }, [id, version]);
 
   return (
     <div ref={ref} className="gallery-preview-image">
@@ -251,7 +251,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
             return (
               <button key={kind} type="button" className="day-work" onClick={() => openWork(item.id, items.some((work) => work.id === item.id) ? page : undefined)}>
                 <div className="day-thumb album-preview" style={thumbStyle(item)}>
-                  <WorkPreview id={item.id} />
+                  <WorkPreview key={item.updatedAt} id={item.id} version={item.updatedAt} />
                 </div>
                 <div className="day-text">
                   <span className="day-label">{label}</span>
@@ -304,7 +304,7 @@ export default function GalleryPage({ tab: tabId = 'all' }) {
               <div key={item.id} className="gallery-item">
                 <button type="button" className="album-sheet gallery-card" onClick={() => openWork(item.id, page)}>
                   <div className="album-preview" style={thumbStyle(item)}>
-                    <WorkPreview id={item.id} />
+                    <WorkPreview key={item.updatedAt} id={item.id} version={item.updatedAt} />
                   </div>
                   <div className="album-caption">
                     <div className="gallery-card-meta">
@@ -422,6 +422,11 @@ function Viewer({ likes, item, likeItem, hasPrev, hasNext, onPrev, onNext, onClo
           <LikeButton item={likeItem} likes={likes} big />
           {isFlake(item) && (
             <button className="btn ghost" onClick={() => printTemplate({ ...item.snowflake, title: item.title })}>🖨 Шаблон</button>
+          )}
+          {!isFlake(item) && isMine(item.id) && (
+            <RouteLink className="btn primary" to={`/gallery/coloring/${encodeURIComponent(item.id)}/edit`}>
+              🎨 Продолжить раскрашивать
+            </RouteLink>
           )}
           <button type="button" className="btn primary" ref={postcardButton} onClick={() => setCard(item)}>
             💌 Сделать открытку
