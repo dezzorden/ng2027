@@ -437,6 +437,8 @@ export default function Fair({ onClose }) {
     return [p.x, p.y];
   }, []);
 
+  const getThrowOrigin = () => [toScene(window.innerWidth / 2, 0)[0], 660];
+
   // кабинка: подсветка и взмах — в FerrisWheel; если кабинка наверху — конфетти
   const confettiAt = (el) => {
     const b = el.getBoundingClientRect();
@@ -636,8 +638,7 @@ export default function Fair({ onClose }) {
       return;
     }
     if (game === 'tir') {
-      const [x, y] = toScene(e.clientX, e.clientY);
-      tir.miss(x, y);
+      tir.miss(getThrowOrigin(), toScene(e.clientX, e.clientY));
       return;
     }
     const stand = !game && e.target.closest('[data-drop^="el-"]');
@@ -829,7 +830,7 @@ export default function Fair({ onClose }) {
               </g>
             )}
             {game === 'gifts' && <HiddenGifts layer="front" found={found} onFind={onFind} />}
-            {game === 'tir' && <TirScene tir={tir} />}
+            {game === 'tir' && <TirScene tir={tir} toScene={toScene} getThrowOrigin={getThrowOrigin} />}
             {effects.map((f) => <Confetti key={f.id} x={f.x} y={f.y} />)}
           </svg>
         </div>

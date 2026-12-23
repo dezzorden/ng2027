@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGallery } from '../hooks/useStore.js';
 import { svgToDataUrl } from '../lib/svg.js';
+import { buildSnowflakeSvg } from '../lib/snowflake.js';
 import RoundDance from './WebTechTree.jsx';
 
 // Мини-игры ярмарки: «Поймай снежинку», «Найди подарки», «Тир со снежками»; «Поймай мандарин» — в FairMandarin.jsx.
@@ -110,10 +111,8 @@ const SNOW_SECONDS = 30;
 
 export function SnowCatch({ round, onAgain, onExit }) {
   const gallery = useGallery();
-  const pics = useMemo(
-    () => (gallery || []).filter((i) => i.kind === 'snowflake' && i.svg).map((i) => svgToDataUrl(i.svg)),
-    [gallery]
-  );
+  const savedFlakes = useMemo(() => (gallery || []).filter((item) => item.kind === 'snowflake' && item.snowflake), [gallery]);
+  const previews = useRef(new WeakMap());
   const left = useTimer(SNOW_SECONDS, round);
   const over = left <= 0;
   const [flakes, setFlakes] = useState([]);
@@ -130,6 +129,15 @@ export function SnowCatch({ round, onAgain, onExit }) {
     if (over) return undefined;
     const id = setInterval(() => {
       const gold = Math.random() < 0.13;
+      let src = null;
+      if (savedFlakes.length && Math.random() < 0.6) {
+        const { snowflake } = savedFlakes[(Math.random() * savedFlakes.length) | 0];
+        src = previews.current.get(snowflake);
+        if (!src) {
+          src = svgToDataUrl(buildSnowflakeSvg({ ...snowflake, bg: null }));
+          previews.current.set(snowflake, src);
+        }
+      }
       setFlakes((l) => [
         ...l,
         {
@@ -139,12 +147,12 @@ export function SnowCatch({ round, onAgain, onExit }) {
           dur: (gold ? 4.5 : 6) + Math.random() * 3.5,
           sway: (Math.random() - 0.5) * 120,
           gold,
-          src: pics.length && Math.random() < 0.6 ? pics[(Math.random() * pics.length) | 0] : null,
+          src,
         },
       ]);
     }, 480);
     return () => clearInterval(id);
-  }, [over, pics]);
+  }, [over, savedFlakes]);
 
   const caught = (f) => (e) => {
     if (over) return;
@@ -282,7 +290,9 @@ export const TIR_PRIZE_HITS = 12;
 export const PRIZE_KEY = 'fair-prize';
 // сосульки свисают с навесов ларьков
 const SLOTS = [650, 830, 1010].flatMap((x) => [x + 28, x + 80, x + 132]);
-const THROW_FROM = [600, 760];
+const TIR_FLIGHT_MS = 260;
+const ICICLE_TOP = 486;
+const TARGET_CENTER = 11;
 
 export function useTir(round, active) {
   const left = useTimer(TIR_SECONDS, round, active);
@@ -294,13 +304,19 @@ export function useTir(round, active) {
   const nextId = useRef(0);
   const timers = useRef([]);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const pendingHits = useRef(new Set());
 
   useEffect(() => {
     setHits(0);
     setShots(0);
     setIcicles([]);
-  }, [round]);
+    setBalls([]);
+    return () => {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+      pendingHits.current.clear();
+    };
+  }, [round, active]);
 
   useEffect(() => {
     if (!active || over) return undefined;
@@ -310,43 +326,53 @@ export function useTir(round, active) {
         const free = SLOTS.filter((x) => !l.some((i) => i.x === x));
         const x = free[(Math.random() * free.length) | 0];
         const iid = ++nextId.current;
-        later(() => setIcicles((m) => m.filter((i) => i.id !== iid || i.broken)), 2300);
+        later(() => {
+          if (!pendingHits.current.has(iid)) setIcicles((m) => m.filter((i) => i.id !== iid || i.broken));
+        }, 2300);
         return [...l, { id: iid, x, len: 38 + Math.random() * 16 }];
       });
     }, 750);
     return () => clearInterval(id);
   }, [active, over]);
 
-  const throwTo = useCallback((x, y, onLand) => {
+  const throwTo = useCallback((from, [x, y], onLand) => {
     const id = ++nextId.current;
     setShots((s) => s + 1);
-    setBalls((l) => [...l, { id, x, y }]);
+    setBalls((l) => [...l, { id, from, x, y }]);
     later(() => {
       setBalls((l) => l.map((b) => (b.id === id ? { ...b, landed: true } : b)));
       onLand?.();
-    }, 260);
+    }, TIR_FLIGHT_MS);
     later(() => setBalls((l) => l.filter((b) => b.id !== id)), 800);
   }, []);
 
-  const hit = (ic) => {
-    if (over || ic.broken) return;
-    throwTo(ic.x, 500, () => {
+  const hit = (ic, from, aim = [ic.x, ICICLE_TOP + TARGET_CENTER]) => {
+    if (over || ic.broken || pendingHits.current.has(ic.id)) return;
+    pendingHits.current.add(ic.id);
+    throwTo(from, aim, () => {
       setHits((h) => h + 1);
       setIcicles((l) => l.map((i) => (i.id === ic.id ? { ...i, broken: true } : i)));
-      later(() => setIcicles((l) => l.filter((i) => i.id !== ic.id)), 500);
+      later(() => {
+        pendingHits.current.delete(ic.id);
+        setIcicles((l) => l.filter((i) => i.id !== ic.id));
+      }, 500);
     });
   };
-  const miss = (x, y) => !over && throwTo(x, y);
+  const miss = (from, aim) => !over && throwTo(from, aim);
 
   return { left, over, icicles, balls, hits, shots, hit, miss };
 }
 
+function startSvgAnimation(animation) {
+  animation?.beginElement();
+}
+
 /** Сосульки и снежки — внутри svg ярмарки. */
-export function TirScene({ tir }) {
+export function TirScene({ tir, toScene, getThrowOrigin }) {
   return (
     <g>
       {tir.icicles.map((ic) => (
-        <g key={ic.id} transform={`translate(${ic.x} 486)`}>
+        <g key={ic.id} transform={`translate(${ic.x} ${ICICLE_TOP})`}>
           {ic.broken ? (
             <g className="icicle-shards">
               {[-10, -3, 4, 11].map((dx, k) => (
@@ -363,36 +389,32 @@ export function TirScene({ tir }) {
               aria-label="Сосулька-мишень"
               onClick={(e) => {
                 e.stopPropagation();
-                tir.hit(ic);
+                tir.hit(ic, getThrowOrigin(), e.detail ? toScene(e.clientX, e.clientY) : undefined);
               }}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tir.hit(ic))}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tir.hit(ic, getThrowOrigin()))}
             >
               <rect x="-20" y="-4" width="40" height={ic.len + 14} fill="transparent" />
               <path d={`M-12 0H12L0 ${ic.len}Z`} fill="#bfe2fb" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
               <path d={`M-4 3L0 ${ic.len * 0.7}`} stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-              <circle cy="11" r="7" fill="none" stroke="#e63946" strokeWidth="2.5" />
-              <circle cy="11" r="2.5" fill="#e63946" />
+              <circle cy={TARGET_CENTER} r="7" fill="none" stroke="#e63946" strokeWidth="2.5" />
+              <circle cy={TARGET_CENTER} r="2.5" fill="#e63946" />
             </g>
           )}
         </g>
       ))}
-      {tir.balls.map((b) =>
-        b.landed ? (
-          <circle key={b.id} className="snow-splat" cx={b.x} cy={b.y} r="10" fill="#fff" />
-        ) : (
-          <circle
-            key={b.id}
-            className="snowball"
-            cx={THROW_FROM[0]}
-            cy={THROW_FROM[1]}
-            r="9"
-            fill="#fff"
-            stroke="#d6e4f5"
-            strokeWidth="2"
-            style={{ '--dx': `${b.x - THROW_FROM[0]}px`, '--dy': `${b.y - THROW_FROM[1]}px` }}
-          />
-        )
-      )}
+      <g pointerEvents="none">
+        {tir.balls.map(({ id, from: [startX, startY], x, y, landed }) => {
+          if (landed) return <circle key={id} className="snow-splat" cx={x} cy={y} r="10" fill="#fff" />;
+          const midX = (startX + x) / 2;
+          const midY = (startY + y) / 2 - Math.min(42, Math.hypot(x - startX, y - startY) * 0.15);
+          return (
+            <circle key={id} className="snowball" r="9" fill="#fff" stroke="#d6e4f5" strokeWidth="2">
+              <animateMotion ref={startSvgAnimation} begin="indefinite" path={`M${startX} ${startY} Q${midX} ${midY} ${x} ${y}`} dur={`${TIR_FLIGHT_MS}ms`} fill="freeze" />
+              <animate ref={startSvgAnimation} begin="indefinite" attributeName="r" from="9" to="5" dur={`${TIR_FLIGHT_MS}ms`} fill="freeze" />
+            </circle>
+          );
+        })}
+      </g>
     </g>
   );
 }

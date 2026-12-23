@@ -79,6 +79,17 @@ function LikeButton({ item, likes, big = false }) {
   );
 }
 
+function RankBadge({ label, rank, icon, kind = '' }) {
+  const title = `${label} за всё время, место ${rank}`;
+  return (
+    <span className={`gallery-rank ${kind}`} title={title} aria-label={title} role="img">
+      <span aria-hidden="true">{icon}</span>
+      <span className="gallery-rank-label" aria-hidden="true">{label}</span>
+      <span aria-hidden="true">{rank}</span>
+    </span>
+  );
+}
+
 function WorkRanks({ item, popular, popularByKind }) {
   const overall = popular.indexOf(item.id) + 1;
   const kind = kindOf(item);
@@ -87,11 +98,10 @@ function WorkRanks({ item, popular, popularByKind }) {
 
   return (
     <div className="gallery-ranks">
-      {overall > 0 && <span className="gallery-rank" title="По сердечкам за всё время">🏆 Общий топ-{overall}</span>}
+      {overall > 0 && <RankBadge label="Общий топ" rank={overall} icon="🏆" />}
       {category > 0 && (
-        <span className={`gallery-rank ${kind}`} title="По сердечкам за всё время в этой категории">
-          🏆 {isFlake(item) ? 'Топ снежинок' : 'Топ раскрасок'} · {category}
-        </span>
+        <RankBadge label={isFlake(item) ? 'Топ снежинок' : 'Топ раскрасок'} rank={category}
+          icon={isFlake(item) ? '❄️' : '🎨'} kind={kind} />
       )}
     </div>
   );
