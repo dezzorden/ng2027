@@ -18,6 +18,8 @@ const KINDS = {
   snow: { glyph: '⚪', pts: -3, chance: 0.18 },
 };
 const POOL = 18;
+const SPAWN_INTERVAL_SCALE = 0.8;
+const LEADERBOARD_SIZE = 50;
 const NAME_KEY = 'mandarin-name';
 const DEFAULT_LOOK = { tone: 'orange', hat: 'beanie', hatColor: '#2a9d8f', eyes: 'happy', stripes: false };
 
@@ -70,6 +72,13 @@ export default function MandarinGame({ round, onAgain, onExit }) {
         keys = e.type === 'keydown' ? (e.key === 'ArrowLeft' ? -1 : 1) : 0;
       }
     };
+    const releaseControls = () => {
+      root.removeEventListener('pointermove', move);
+      root.removeEventListener('pointerdown', move);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('keyup', key);
+    };
+
     const popAt = (x, y, text, kind) => {
       const id = Math.random();
       setPops((l) => [...l, { id, x, y, text, kind }]);
@@ -86,6 +95,7 @@ export default function MandarinGame({ round, onAgain, onExit }) {
         setLeft(sec);
       }
       if (sec <= 0) {
+        releaseControls();
         live.forEach((it) => (it.el.style.opacity = '0'));
         return;
       }
@@ -109,7 +119,7 @@ export default function MandarinGame({ round, onAgain, onExit }) {
           free.el.style.fontSize = `${size()}px`;
           free.el.style.opacity = '1';
         }
-        nextSpawn = t + Math.max(280, 720 - elapsed * 11) * (0.7 + Math.random() * 0.6);
+        nextSpawn = t + Math.max(280, 720 - elapsed * 11) * SPAWN_INTERVAL_SCALE * (0.7 + Math.random() * 0.6);
       }
 
       // корзинка — над головой слоника (верхние ~45% его высоты)
@@ -155,15 +165,12 @@ export default function MandarinGame({ round, onAgain, onExit }) {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
-      root.removeEventListener('pointermove', move);
-      root.removeEventListener('pointerdown', move);
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('keyup', key);
+      releaseControls();
     };
   }, [round]);
 
   return (
-    <div className="fair-game-layer mandarin-game" ref={layer}>
+    <div className={`fair-game-layer mandarin-game${over ? '' : ' is-playing'}`} ref={layer}>
       {Array.from({ length: POOL }, (_, i) => (
         <span key={i} className="mg-item" ref={(el) => (items.current[i] = el)} aria-hidden />
       ))}
@@ -193,7 +200,7 @@ function MandarinResult({ score, defaultName, onAgain, onExit }) {
   const [result] = useState(() => best('fair-best-mandarin', score, (a, b) => a > b));
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) || defaultName || '');
   const [top, setTop] = useState(null);
-  const [sent, setSent] = useState(null); // id своей строки в таблице
+  const [sent, setSent] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -209,8 +216,8 @@ function MandarinResult({ score, defaultName, onAgain, onExit }) {
     try {
       localStorage.setItem(NAME_KEY, name.trim());
       const saved = await scoresDb.add(name.trim(), score);
-      setSent(saved.id);
-      setTop(await scoresDb.top());
+      setSent(saved);
+      setTop(saved.top ?? await scoresDb.top());
     } catch (err) {
       setError(err.message);
     } finally {
@@ -226,18 +233,24 @@ function MandarinResult({ score, defaultName, onAgain, onExit }) {
       onExit={onExit}
     >
       <div className="mg-board">
-        <b className="mg-board-title">🍊 Рекорды команды</b>
+        <b className="mg-board-title">🍊 Топ-{LEADERBOARD_SIZE} команды</b>
         {top === null && !error && <p className="mg-muted">Загружаем…</p>}
         {top && !top.length && <p className="mg-muted">Пока пусто — будь первым!</p>}
         {top && top.length > 0 && (
-          <ol>
-            {top.slice(0, 10).map((s) => (
-              <li key={s.id} className={s.id === sent ? 'me' : undefined}>
+          <ol tabIndex={0} aria-label="Таблица рекордов">
+            {top.slice(0, LEADERBOARD_SIZE).map((s) => (
+              <li key={s.id} className={s.id === sent?.id ? 'me' : undefined}>
                 <span>{s.name}</span>
                 <b>{s.score}</b>
               </li>
             ))}
           </ol>
+        )}
+        {sent && (
+          <p className="mg-muted" role="status">
+            Твой рекорд в таблице: <b>{sent.score}</b>
+            {sent.place > 0 && ` · место ${sent.place}${sent.total ? ` из ${sent.total}` : ''}`}
+          </p>
         )}
         {error && <p className="mg-muted">{error}</p>}
         {score > 0 && !sent && !error && (

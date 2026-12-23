@@ -1790,7 +1790,8 @@ body.lite .modal-backdrop { backdrop-filter: none; }
 .fair:not([data-time="night"]) .fair-head p { text-shadow: 0 1px 3px rgba(10, 22, 48, .7); }
 
 /* ===== «Поймай мандарин» ===== */
-.mandarin-game { cursor: none; touch-action: none; }
+.mandarin-game.is-playing { cursor: none; touch-action: none; }
+.mandarin-game .fair-game-result { cursor: auto; }
 .mg-item { position: absolute; left: 0; top: 0; line-height: 1; opacity: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .3)); }
 .mg-player { position: absolute; left: 0; bottom: 4%; aspect-ratio: 190 / 182; transform-origin: 50% 100%; will-change: transform; pointer-events: none; }
 .mg-player svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -1801,7 +1802,11 @@ body.lite .modal-backdrop { backdrop-filter: none; }
 .mg-hint { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; padding: 10px 18px; border-radius: 999px; background: rgba(10, 22, 48, .75); color: #fff; font-weight: 700; text-align: center; pointer-events: none; animation: appear .4s; }
 .mg-board { text-align: left; margin-bottom: 8px; }
 .mg-board-title { display: block; text-align: center; color: var(--gold); margin-bottom: 6px; }
-.mg-board ol { margin: 0; padding: 0 0 0 26px; max-height: 210px; overflow: auto; }
+.mg-board ol {
+  margin: 0; padding: 0 6px 0 30px; max-height: min(210px, 34dvh);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+}
+.mg-board ol:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 .mg-board li { padding: 2px 4px; border-radius: 8px; }
 .mg-board li span { display: inline-block; width: calc(100% - 50px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .mg-board li b { float: right; color: var(--gold); }

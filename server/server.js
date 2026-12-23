@@ -13,7 +13,7 @@
 //             удалять — автор (по токену, выданному при сохранении) или админ
 //   pages   — загруженные SVG-картинки для раскрашивания: только админ
 //   tracks  — загруженная музыка: только админ
-//   scores  — рекорды мини-игры «Поймай мандарин»: добавлять может любой, хранятся лучшие 50
+//   scores  — рекорды мини-игры «Поймай мандарин»: лучший результат на каждое имя
 //
 // Сердечки работ: POST/DELETE /api/gallery/<id>/like с заголовком X-Voter (случайный токен браузера).
 // В работе хранятся отпечатки голосовавших и время голоса — наружу отдаются только числа.
@@ -42,13 +42,14 @@ const LIMITS = {
 const RATE = { windowMs: 10 * 60 * 1000, max: 40 }; // сохранений в галерею с одного IP
 const LIKE_RATE = { windowMs: 10 * 60 * 1000, max: 200 }; // сердечек с одного IP
 const SCORE_RATE = { windowMs: 10 * 60 * 1000, max: 30 }; // рекордов с одного IP
-const SCORES = { keep: 50, show: 20, max: 9999, name: 20 };
+const SCORES = { show: 50, max: 9999, name: 20 };
 const DAY = 24 * 60 * 60 * 1000;
 
 // ---------- хранилище: JSON-файл на запись, всё держим в памяти ----------
 
 const STORES = ['gallery', 'pages', 'tracks', 'scores'];
 const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
+let scoreTable;
 const storeDir = (s) => path.join(DATA_DIR, s);
 const isId = (id) => typeof id === 'string' && /^[a-zA-Z0-9-]{8,64}$/.test(id);
 
@@ -72,24 +73,27 @@ async function save(store, item) {
   await fsp.writeFile(`${file}.tmp`, JSON.stringify(item));
   await fsp.rename(`${file}.tmp`, file);
   mem[store].set(item.id, item);
+  if (store === 'scores') scoreTable = undefined;
 }
 
 async function remove(store, id) {
   mem[store].delete(id);
+  if (store === 'scores') scoreTable = undefined;
   await fsp.rm(path.join(storeDir(store), `${id}.json`), { force: true });
   if (store === 'tracks') await fsp.rm(path.join(storeDir(store), `${id}.bin`), { force: true });
 }
 
-// Сохранение рисунка, сердечки и удаление одной работы идут по очереди.
-const galleryWrites = new Map();
-async function withGalleryWrite(id, write) {
-  const previous = galleryWrites.get(id) ?? Promise.resolve();
+// Изменения одной работы или одного рекорда идут по очереди.
+const writes = new Map();
+async function withWrite(store, id, write) {
+  const key = `${store}:${id}`;
+  const previous = writes.get(key) ?? Promise.resolve();
   const pending = previous.catch(() => {}).then(write);
-  galleryWrites.set(id, pending);
+  writes.set(key, pending);
   try {
     return await pending;
   } finally {
-    if (galleryWrites.get(id) === pending) galleryWrites.delete(id);
+    if (writes.get(key) === pending) writes.delete(key);
   }
 }
 
@@ -250,8 +254,21 @@ function galleryPage(params) {
   };
 }
 
-const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, SCORES.name) || 'Слоник';
-const topScores = () => [...mem.scores.values()].sort((a, b) => b.score - a.score || a.createdAt - b.createdAt);
+const cleanName = (n) => String(n || '').normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, SCORES.name).trim() || 'Слоник';
+const scoreNameKey = (name) => cleanName(name).toLowerCase();
+const compareScores = (a, b) => b.score - a.score || a.createdAt - b.createdAt;
+
+function leaderboard() {
+  if (scoreTable) return scoreTable;
+  const byName = new Map();
+  for (const item of mem.scores.values()) {
+    const key = scoreNameKey(item.name);
+    const previous = byName.get(key);
+    if (!previous || compareScores(item, previous) < 0) byName.set(key, item);
+  }
+  scoreTable = { byName, ranked: [...byName.values()].sort(compareScores) };
+  return scoreTable;
+}
 const isOwner = (req, item) => {
   const token = String(req.headers['x-owner-token'] || '');
   return Boolean(token && item.ownerHash) && crypto.timingSafeEqual(sha256(token), Buffer.from(item.ownerHash, 'hex'));
@@ -274,7 +291,7 @@ async function api(req, res, parts, params) {
     const voter = String(req.headers['x-voter'] || '');
     if (!/^[a-zA-Z0-9-]{16,64}$/.test(voter)) return fail(res, 400, 'Нет голоса');
     if (rateLimited(req, LIKE_RATE, 'like')) return fail(res, 429, 'Слишком много сердечек, передохни чуть-чуть');
-    return withGalleryWrite(id, async () => {
+    return withWrite('gallery', id, async () => {
       const item = mem.gallery.get(id);
       if (!item) return fail(res, 404, 'Не найдено');
       const key = sha256(voter).toString('hex').slice(0, 24);
@@ -302,7 +319,7 @@ async function api(req, res, parts, params) {
     const body = await readJson(req);
     const svg = String(body?.svg || '');
     if (!isGallerySvg(svg)) return fail(res, 400, 'Неверные данные работы');
-    return withGalleryWrite(id, async () => {
+    return withWrite('gallery', id, async () => {
       const current = mem.gallery.get(id);
       if (!check(current)) return;
       const updated = { ...current, title: cleanTitle(body.title, current.title), svg,
@@ -318,14 +335,22 @@ async function api(req, res, parts, params) {
     const body = await readJson(req);
     const score = Number(body.score);
     if (!Number.isInteger(score) || score < 1 || score > SCORES.max) return fail(res, 400, 'Неверный счёт');
-    const item = { id: crypto.randomUUID(), name: cleanName(body.name), score, createdAt: Date.now() };
-    await save('scores', item);
-    // храним только лучшие
-    for (const old of topScores().slice(SCORES.keep)) await remove('scores', old.id);
-    const place = topScores().findIndex((s) => s.id === item.id) + 1;
-    return send(res, 201, { ...item, place: place || null });
+    const name = cleanName(body.name);
+    const key = scoreNameKey(name);
+    return withWrite('scores', key, async () => {
+      const previous = leaderboard().byName.get(key);
+      const improved = !previous || score > previous.score;
+      const item = improved
+        ? { id: previous?.id ?? crypto.randomUUID(), name: previous?.name ?? name, score, createdAt: Date.now() }
+        : previous;
+      if (improved) await save('scores', item);
+
+      const { ranked } = leaderboard();
+      const place = ranked.findIndex((entry) => entry.id === item.id) + 1;
+      return send(res, previous ? 200 : 201, { ...item, place, total: ranked.length, top: ranked.slice(0, SCORES.show) });
+    });
   }
-  if (store === 'scores' && method === 'GET' && !id) return send(res, 200, topScores().slice(0, SCORES.show));
+  if (store === 'scores' && method === 'GET' && !id) return send(res, 200, leaderboard().ranked.slice(0, SCORES.show));
 
   // чтение — для всех
   if (method === 'GET') {
@@ -358,7 +383,7 @@ async function api(req, res, parts, params) {
 
   // удалить работу из галереи — автор или админ
   if (store === 'gallery' && method === 'DELETE' && id) {
-    return withGalleryWrite(id, async () => {
+    return withWrite('gallery', id, async () => {
       const item = mem.gallery.get(id);
       if (!item) return fail(res, 404, 'Не найдено');
       if (!isAdmin(req) && !isOwner(req, item)) return fail(res, 403, 'Удалить можно только свою работу');
@@ -372,8 +397,17 @@ async function api(req, res, parts, params) {
 
   if (store === 'gallery' && method === 'DELETE' && !id) {
     const ids = [...mem.gallery.keys()];
-    for (const gid of ids) await withGalleryWrite(gid, () => remove('gallery', gid));
+    for (const gid of ids) await withWrite('gallery', gid, () => remove('gallery', gid));
     return send(res, 200, { ok: true, removed: ids.length });
+  }
+  if (store === 'scores' && method === 'DELETE' && id) {
+    const item = mem.scores.get(id);
+    if (!item) return fail(res, 404, 'Не найдено');
+    return withWrite('scores', scoreNameKey(item.name), async () => {
+      if (!mem.scores.has(id)) return fail(res, 404, 'Не найдено');
+      await remove('scores', id);
+      return send(res, 200, { ok: true });
+    });
   }
   if (method === 'DELETE' && id) {
     if (!mem[store].has(id)) return fail(res, 404, 'Не найдено');
